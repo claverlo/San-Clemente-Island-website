@@ -1,6 +1,9 @@
+import re
+import time
 from decimal import Decimal
 
 from django import forms
+from django.core import signing
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -180,7 +183,7 @@ class ListingForm(BootstrapMixin, forms.ModelForm):
         labels = {
             "contact_email": "Contact email",
             "contact_phone": "Contact phone number",
-            "is_sold": "Mark this listing as sold",
+            "is_sold": "Mark as sold / taken / closed (it stays up for 6 months with a stamp, then is removed)",
         }
         help_texts = {
             "contact_email": "Buyers will see this email on the listing.",
@@ -339,15 +342,57 @@ class ProfileForm(BootstrapMixin, forms.ModelForm):
             user.save(update_fields=["first_name", "last_name"])
         return profile
 
+CONTACT_MIN_SECONDS = 3      # a person can't read the form and type a message faster than this
+CONTACT_MAX_AGE = 60 * 60 * 24
+LINK_PATTERN = re.compile(r"https?://|www\.|(?<![@\w.-])[a-z0-9-]+\.(com|net|org|ph|ru|cn|io|xyz|top|info|biz|site|online|shop|me|ly|link|click)\b", re.I)
+SPAM_PATTERNS = re.compile("|".join([
+    r"telegra\.ph", r"\bearn \$", r"\$[\d,]+ (per|a) (month|week|day)", r"per month truly", r"read the news and earn",
+    r"bitcoin", r"\bcrypto", r"forex", r"casino", r"\bviagra", r"\bcialis", r"\bloans?\b.*approv", r"\bbacklinks?\b",
+    r"\bseo (services|agency|expert)", r"rank (your|on) (site|google)", r"guest post", r"make money (online|fast)",
+    r"work from home", r"click (here|the link)", r"limited time offer", r"\bonlyfans\b", r"\bairdrop\b",
+]), re.I)
+
+
 class ContactMessageForm(BootstrapMixin, forms.ModelForm):
+    """Contact us. Three spam traps: a hidden box only bots fill in, a timer (bots post instantly),
+    and a list of scam phrases. Visitors who aren't logged in can't send links."""
+    website = forms.CharField(required=False, label="Leave this empty",
+                              widget=forms.TextInput(attrs={"autocomplete": "off", "tabindex": "-1"}))
+    started = forms.CharField(required=False, widget=forms.HiddenInput)
+
     class Meta:
         model = ContactMessage
         fields = ["name", "email", "message"]
         widgets = {"message": forms.Textarea(attrs={"rows": 5, "placeholder": "How can we help?"})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, logged_in=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.logged_in = logged_in
         self.apply_styles()
+        self.fields["started"].initial = signing.dumps(time.time(), salt="contact-form")
+        self.fields["message"].max_length = 3000
+        self.fields["message"].widget.attrs["maxlength"] = 3000
+
+    def clean_message(self):
+        message = self.cleaned_data["message"]
+        if len(message) > 3000:
+            raise forms.ValidationError("Please keep your message under 3,000 characters.")
+        if not self.logged_in and LINK_PATTERN.search(message):
+            raise forms.ValidationError("Links can't be sent from this form. Please describe it in words instead, or log in first.")
+        return message
+
+    def is_spam(self):
+        """True if a bot sent this. Call after is_valid(). Spam is quietly thrown away, never saved."""
+        if self.cleaned_data.get("website"):
+            return True
+        try:
+            started = signing.loads(self.cleaned_data.get("started") or "", salt="contact-form", max_age=CONTACT_MAX_AGE)
+        except signing.BadSignature:
+            return True
+        if time.time() - float(started) < CONTACT_MIN_SECONDS:
+            return True
+        text = " ".join(str(self.cleaned_data.get(name, "")) for name in ("name", "email", "message"))
+        return bool(SPAM_PATTERNS.search(text))
 
 class ChatMessageForm(BootstrapMixin, forms.ModelForm):
     class Meta:

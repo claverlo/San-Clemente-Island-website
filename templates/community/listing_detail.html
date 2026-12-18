@@ -14,7 +14,7 @@
 		{% if listing.category == 'Community Post' or listing.category == 'Volunteer Service' %}
 			{% if listing.primary_image_url %}
 				<div class="col-lg-7">
-					<div class="detail-image{% if listing.moderation_status == 'pending' %} moderation-pending-media{% endif %}">
+					<div class="detail-image{% if listing.moderation_status == 'pending' %} moderation-pending-media{% endif %}{% if listing.is_sold %} is-done{% endif %}">{% if listing.is_sold %}<span class="done-stamp big">{{ listing.done_label }}</span>{% endif %}
 						<img id="mainListingPhoto" src="{{ listing.primary_image_url }}" alt="{{ listing.title }}">
 						{% if listing.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% endif %}
 					</div>
@@ -33,7 +33,7 @@
 			{% endif %}
 		{% else %}
 			<div class="col-lg-7">
-				<div class="detail-image{% if listing.moderation_status == 'pending' %} moderation-pending-media{% endif %}">
+				<div class="detail-image{% if listing.moderation_status == 'pending' %} moderation-pending-media{% endif %}{% if listing.is_sold %} is-done{% endif %}">{% if listing.is_sold %}<span class="done-stamp big">{{ listing.done_label }}</span>{% endif %}
 					{% if listing.primary_image_url %}
 						<img id="mainListingPhoto" src="{{ listing.primary_image_url }}" alt="{{ listing.title }}">
 						{% if listing.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% endif %}
@@ -57,11 +57,14 @@
 
 		<div class="{% if listing.category == 'Community Post' or listing.category == 'Volunteer Service' %}{% if listing.primary_image_url %}col-lg-5{% else %}col-lg-12{% endif %}{% else %}col-lg-5{% endif %}">
 			{% if listing.category == 'Community Post' or listing.category == 'Volunteer Service' %}{% if not listing.primary_image_url %}
-				<div class="detail-letters-only" aria-hidden="true">{{ listing.title|slice:":2"|upper }}</div>
+				<div class="detail-letters-only{% if listing.is_sold %} is-done{% endif %}" aria-hidden="true">{{ listing.title|slice:":2"|upper }}{% if listing.is_sold %}<span class="done-stamp">{{ listing.done_label }}</span>{% endif %}</div>
 			{% endif %}{% endif %}
 
 			<span class="tag">{{ listing.category }}</span>
 			<h1 class="detail-title">{{ listing.title }}</h1>
+			{% if listing.is_sold %}
+				<div class="done-note"><i class="bi bi-check-circle-fill"></i> This was {{ listing.done_word }} on {{ listing.sold_at|date:"M j, Y" }}. It will be removed {{ listing.done_removal_date|date:"M j, Y" }}.</div>
+			{% endif %}
 
 			{% if listing.category != 'Community Post' and listing.category != 'Volunteer Service' %}
 				<div class="detail-price">${{ listing.price }}</div>
@@ -97,6 +100,19 @@
 			</form>
 			{% endif %}
 
+			{% if user == listing.seller or user.is_staff or user.is_superuser %}
+				<form method="post" action="{% url 'listing_mark_done' listing.pk %}" class="mt-3">
+					{% csrf_token %}
+					{% if listing.is_sold %}
+						<input type="hidden" name="done" value="0">
+						<button class="btn btn-outline-secondary w-100"><i class="bi bi-arrow-counterclockwise"></i> Undo: not {{ listing.done_word }} after all</button>
+					{% else %}
+						<input type="hidden" name="done" value="1">
+						<button class="btn btn-done w-100"><i class="bi bi-check2-circle"></i> Mark as {{ listing.done_word }}</button>
+						<small class="text-muted d-block mt-1">Puts a {{ listing.done_label }} stamp on the photo. The post stays up for 6 months so people know, then it's removed.</small>
+					{% endif %}
+				</form>
+			{% endif %}
 			{% if user == listing.seller %}
 				<div class="d-flex gap-2 mt-3">
 					<a class="btn btn-outline-primary" href="{% url 'listing_edit' listing.pk %}">Edit</a>
