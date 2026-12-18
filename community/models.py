@@ -361,3 +361,25 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.user}: {self.text[:50]}"
+
+
+class ReferralPromo(models.Model):
+    """The Starlink referral card on the homepage. There is only ever one. Leave the amount blank to hide the card."""
+    DEFAULT_LINK = "https://starlink.com/?referral=RC-DF-11670424-77987-9&app_source=share"
+    reward_amount = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text="Dollars you each get, as shown in your Starlink app (for example 150). Leave blank to hide the card.")
+    link = models.URLField(default=DEFAULT_LINK, help_text="Your Starlink referral link.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Starlink referral"
+        verbose_name_plural = "Starlink referral"
+
+    def __str__(self):
+        return f"Starlink referral (${self.reward_amount})" if self.reward_amount else "Starlink referral (hidden)"
+
+    @classmethod
+    def current(cls):
+        """The card to show, or None when it's turned off."""
+        return cls.objects.filter(reward_amount__isnull=False).exclude(reward_amount=0).first()
