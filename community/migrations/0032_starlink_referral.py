@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('reward_amount', models.PositiveIntegerField(blank=True, help_text='Dollars you each get, as shown in your Starlink app (for example 150). Leave blank to hide the card.', null=True)),
-                ('link', models.URLField(default='https://starlink.com/?referral=RC-DF-11670424-77987-9&app_source=share', help_text='Your Starlink referral link.')),
+                ('link', models.URLField(default='https://starlink.com/us/residential?referral=RC-DF-11670424-77987-9&app_source=share', help_text='Your Starlink referral link.')),
                 ('updated_at', models.DateTimeField(auto_now=True)),
             ],
             options={

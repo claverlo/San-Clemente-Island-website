@@ -365,7 +365,7 @@ class Notification(models.Model):
 
 class ReferralPromo(models.Model):
     """The Starlink referral card on the homepage. There is only ever one. Leave the amount blank to hide the card."""
-    DEFAULT_LINK = "https://starlink.com/?referral=RC-DF-11670424-77987-9&app_source=share"
+    DEFAULT_LINK = "https://starlink.com/us/residential?referral=RC-DF-11670424-77987-9&app_source=share"
     reward_amount = models.PositiveIntegerField(
         null=True, blank=True,
         help_text="Dollars you each get, as shown in your Starlink app (for example 150). Leave blank to hide the card.")
