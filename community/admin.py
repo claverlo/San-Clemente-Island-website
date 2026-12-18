@@ -183,7 +183,7 @@ admin.site.register([Announcement, ListingImage, SellerMessage])
 class ReferralPromoAdmin(admin.ModelAdmin):
     """One row only: change the amount when Starlink changes the offer."""
     list_display = ("__str__", "reward_amount", "updated_at")
-    fields = ("reward_amount", "link")
+    fields = ("reward_amount", "monthly_price", "link")
 
     def has_add_permission(self, request):
         return not ReferralPromo.objects.exists()

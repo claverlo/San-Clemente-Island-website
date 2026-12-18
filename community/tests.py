@@ -1283,3 +1283,9 @@ class ReferralPromoTests(TestCase):
         promo = ReferralPromo.objects.get()
         self.assertEqual(self.client.get(f"/admin/community/referralpromo/{promo.pk}/change/").status_code, 200)
         self.assertEqual(self.client.get("/admin/community/referralpromo/add/").status_code, 403)
+
+    def test_price_line_shows_and_hides(self):
+        from .models import ReferralPromo
+        self.assertContains(self.client.get(reverse("home")), "Plans as low as <strong>$27.50/mo</strong>", html=False)
+        ReferralPromo.objects.update(monthly_price=None)
+        self.assertNotContains(self.client.get(reverse("home")), "Plans as low as")

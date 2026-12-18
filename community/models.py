@@ -369,6 +369,9 @@ class ReferralPromo(models.Model):
     reward_amount = models.PositiveIntegerField(
         null=True, blank=True,
         help_text="Dollars you each get, as shown in your Starlink app (for example 150). Leave blank to hide the card.")
+    monthly_price = models.DecimalField(
+        max_digits=7, decimal_places=2, null=True, blank=True, default=27.50,
+        help_text="Lowest monthly price on the Starlink US site (for example 27.50). Leave blank to hide the price line.")
     link = models.URLField(default=DEFAULT_LINK, help_text="Your Starlink referral link.")
     updated_at = models.DateTimeField(auto_now=True)
 

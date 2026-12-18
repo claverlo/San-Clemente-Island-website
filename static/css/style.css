@@ -2037,3 +2037,5 @@ input[type="checkbox"].form-control {
 .referral-photo img { display:block; width:100%; height:auto }
 @media (max-width:767px) { .referral-photo { width:100% } }
 @media (max-width:767px) { .referral-photo { max-width:100% } }
+.referral-price { margin:.1rem 0 .35rem !important; font-size:1.05rem; color:#0b1f3a !important }
+.referral-price strong { font-size:1.6rem; color:#c0392b; font-weight:800 }
