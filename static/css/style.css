@@ -2032,5 +2032,7 @@ input[type="checkbox"].form-control {
     .referral-card { flex-direction:column; align-items:flex-start; text-align:left }
     .referral-btn { width:100% }
 }
-img.referral-icon { width:96px; height:96px; background:none; display:block }
-@media (max-width:767px) { img.referral-icon { width:80px; height:80px } }
+.referral-photo { flex:0 0 auto; display:block; width:230px; border-radius:10px; overflow:hidden; box-shadow:0 4px 14px rgba(10,30,60,.18); transition:transform .15s }
+.referral-photo:hover { transform:scale(1.02) }
+.referral-photo img { display:block; width:100%; height:auto }
+@media (max-width:767px) { .referral-photo { width:100% } }
