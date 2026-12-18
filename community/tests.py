@@ -1289,3 +1289,45 @@ class ReferralPromoTests(TestCase):
         self.assertContains(self.client.get(reverse("home")), "Plans as low as <strong>$27.50/mo</strong>", html=False)
         ReferralPromo.objects.update(monthly_price=None)
         self.assertNotContains(self.client.get(reverse("home")), "Plans as low as")
+
+
+class StorageAlertTests(TestCase):
+    def setUp(self):
+        from .models import Notification
+        self.Notification = Notification
+        self.boss = User.objects.create_superuser("boss3", "b3@example.com", "pass12345!")
+        User.objects.create_user("regular", "r@example.com", "pass12345!")
+
+    def run_check(self, used_gb):
+        from io import StringIO
+        out = StringIO()
+        with patch("community.management.commands.check_storage.folder_size", return_value=int(used_gb * 1024 ** 3)):
+            call_command("check_storage", stdout=out, stderr=StringIO())
+        return out.getvalue()
+
+    @override_settings(STORAGE_LIMIT_GB=5, REPORT_ADMIN_EMAIL="owner@example.com")
+    def test_quiet_under_90_percent(self):
+        self.assertIn("(40.0%)", self.run_check(2))
+        self.assertFalse(self.Notification.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(STORAGE_LIMIT_GB=5, REPORT_ADMIN_EMAIL="owner@example.com")
+    def test_warns_admins_once_a_week_at_90_percent(self):
+        self.run_check(4.6)
+        notes = self.Notification.objects.all()
+        self.assertEqual([n.user for n in notes], [self.boss])
+        self.assertIn("92.0% full", notes[0].text)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["owner@example.com"])
+        self.run_check(4.7)  # next day, same week: no repeat
+        self.assertEqual(self.Notification.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_folder_size_counts_files(self):
+        from community.management.commands.check_storage import folder_size
+        with tempfile.TemporaryDirectory() as d:
+            os_path = __import__("os").path
+            __import__("os").makedirs(os_path.join(d, "sub"))
+            open(os_path.join(d, "a.bin"), "wb").write(b"x" * 1000)
+            open(os_path.join(d, "sub", "b.bin"), "wb").write(b"x" * 500)
+            self.assertEqual(folder_size(d), 1500)

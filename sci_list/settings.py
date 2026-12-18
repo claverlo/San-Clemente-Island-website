@@ -42,6 +42,11 @@ OPENAI_IMAGE_MODERATION_MODEL = os.environ.get("OPENAI_IMAGE_MODERATION_MODEL", 
 OPENAI_CHAT_SEARCH_MODEL = os.environ.get("OPENAI_CHAT_SEARCH_MODEL", "gpt-4o-mini")
 REPORT_ADMIN_EMAIL = os.environ.get("REPORT_ADMIN_EMAIL", "trdview573@gmail.com")
 
+# Storage alert (manage.py check_storage, run daily): warn admins when the hosting account is this full.
+STORAGE_ROOT = os.environ.get("STORAGE_ROOT", str(Path.home()))
+STORAGE_LIMIT_GB = float(os.environ.get("STORAGE_LIMIT_GB", "5"))
+STORAGE_WARN_PERCENT = float(os.environ.get("STORAGE_WARN_PERCENT", "90"))
+
 # Island map (mapapi app + React frontend under map_frontend/), mounted at /map/
 # Admin access uses the site's real Django staff accounts (/admin/login/), not a shared password.
 MAP_FRONTEND_DIST_DIR = BASE_DIR / "map_frontend" / "dist"
