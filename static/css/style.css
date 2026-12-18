@@ -2032,3 +2032,5 @@ input[type="checkbox"].form-control {
     .referral-card { flex-direction:column; align-items:flex-start; text-align:left }
     .referral-btn { width:100% }
 }
+img.referral-icon { width:96px; height:96px; background:none; display:block }
+@media (max-width:767px) { img.referral-icon { width:80px; height:80px } }
