@@ -666,8 +666,12 @@ def contact_admin(request):
     initial = {}
     if request.user.is_authenticated:
         initial = {"name": request.user.get_full_name() or request.user.username, "email": request.user.email}
-    form = ContactMessageForm(request.POST or None, initial=initial)
+    form = ContactMessageForm(request.POST or None, initial=initial, logged_in=request.user.is_authenticated)
     if request.method == "POST" and form.is_valid():
+        if form.is_spam():
+            # Look like it worked so the bot moves on, but save nothing and email nobody.
+            messages.success(request, "Your message was sent. An admin will get back to you soon.")
+            return redirect("contact_admin")
         if not limits.allow("contact", limits.client_ip(request)):
             messages.error(request, "You've sent several messages already. Please wait an hour before sending another.")
             return render(request, "community/contact.html", {"form": form})
