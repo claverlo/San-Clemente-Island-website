@@ -1998,3 +1998,44 @@ input[type="checkbox"].form-control {
 }
 .btn-done { background:#1f7a3f; color:#fff; border-color:#1f7a3f; font-weight:700 }
 .btn-done:hover,.btn-done:focus { background:#17602f; color:#fff; border-color:#17602f }
+
+/* Starlink referral card on the homepage (amount set in admin) */
+.referral-section { padding:1.75rem 0 }
+.referral-card {
+    display:flex;
+    align-items:center;
+    gap:1.25rem;
+    background:#fff;
+    border:1px solid #dfe6ea;
+    border-left:5px solid var(--gold, #f2b51d);
+    border-radius:12px;
+    padding:1.1rem 1.4rem;
+    box-shadow:0 4px 16px rgba(10,30,60,.06)
+}
+.referral-icon {
+    flex:0 0 auto;
+    width:52px;
+    height:52px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    background:#0b1f3a;
+    color:#fff;
+    font-size:1.5rem
+}
+.referral-text { flex:1 1 auto; min-width:0 }
+.referral-text h3 { font-size:1.15rem; margin:0 0 .25rem }
+.referral-text p { margin:0; color:#4a5a66 }
+.referral-small { display:block; font-size:.8rem; color:#6b7a86; margin-top:.15rem }
+.referral-btn { flex:0 0 auto; white-space:nowrap }
+@media (max-width:767px) {
+    .referral-card { flex-direction:column; align-items:flex-start; text-align:left }
+    .referral-btn { width:100% }
+}
+.referral-photo { flex:0 0 auto; display:block; width:400px; max-width:45%; border-radius:10px; overflow:hidden; box-shadow:0 4px 14px rgba(10,30,60,.18); transition:transform .15s }
+.referral-photo:hover { transform:scale(1.02) }
+.referral-photo img { display:block; width:100%; height:auto }
+@media (max-width:767px) { .referral-photo { width:100% } }
+@media (max-width:767px) { .referral-photo { max-width:100% } }
+.referral-price { margin:.1rem 0 .35rem !important; font-size:1.05rem; color:#0b1f3a !important }
+.referral-price strong { font-size:1.6rem; color:#c0392b; font-weight:800 }
