@@ -1132,3 +1132,56 @@ class NotificationBellTests(TestCase):
         notify(self.asker, "Fresh news")
         purge_old()
         self.assertEqual(self.texts(self.asker), ["Fresh news"])
+
+
+class ContactSpamTests(TestCase):
+    def post(self, message="Hi, the gate code isn't working.", age=10, **extra):
+        import time
+        from django.core import signing
+        data = {"name": "Visitor", "email": "visitor@example.com", "message": message, "website": "",
+                "started": signing.dumps(time.time() - age, salt="contact-form")}
+        data.update(extra)
+        return self.client.post(reverse("contact_admin"), data)
+
+    def saved(self):
+        from .models import ContactMessage
+        return ContactMessage.objects.count()
+
+    def test_real_message_is_saved(self):
+        self.assertRedirects(self.post(), reverse("contact_admin"))
+        self.assertEqual(self.saved(), 1)
+
+    def test_email_address_in_message_is_fine(self):
+        self.post("Please email me at john.smith@gmail.com about my post.")
+        self.assertEqual(self.saved(), 1)
+
+    def test_the_scam_from_the_screenshot_is_dropped(self):
+        response = self.post("READ THE NEWS AND EARN $50,000,000 PER MONTH TRULY", name="EdwardsaH", email="vsuman385@gmail.com")
+        self.assertRedirects(response, reverse("contact_admin"))
+        self.assertEqual(self.saved(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_hidden_box_filled_means_bot(self):
+        self.post(website="http://spam.example")
+        self.assertEqual(self.saved(), 0)
+
+    def test_too_fast_or_missing_timer_means_bot(self):
+        self.post(age=0)
+        self.post(started="")
+        self.post(started="forged")
+        self.assertEqual(self.saved(), 0)
+
+    def test_links_blocked_for_visitors_but_allowed_for_members(self):
+        response = self.post("See https://example.com/page")
+        self.assertContains(response, "Links can")
+        self.post("Check example.ru for details")
+        self.assertEqual(self.saved(), 0)
+        User.objects.create_user("member", "m@example.com", "pass12345!")
+        self.client.login(username="member", password="pass12345!")
+        self.post("See https://example.com/page")
+        self.assertEqual(self.saved(), 1)
+
+    def test_form_page_has_the_traps(self):
+        page = self.client.get(reverse("contact_admin"))
+        self.assertContains(page, 'name="website"')
+        self.assertContains(page, 'name="started"')
