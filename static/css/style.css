@@ -1946,3 +1946,55 @@ input[type="checkbox"].form-control {
     }
     
 }
+
+/* Sold / taken / found: a red band across the photo, photo faded. Removed after 6 months. */
+.listing-image,.detail-image,.lost-image-wrap,.listing-letters-only,.detail-letters-only { position:relative }
+.listing-image:has(.done-stamp),.detail-image:has(.done-stamp),.lost-image-wrap:has(.done-stamp),
+.listing-letters-only:has(.done-stamp),.detail-letters-only:has(.done-stamp) { overflow:hidden }
+.done-stamp {
+    position:absolute;
+    left:-30%;
+    right:-30%;
+    top:50%;
+    transform:translateY(-50%) rotate(-20deg);
+    background:rgba(200,30,40,.93);
+    color:#fff;
+    text-align:center;
+    font-weight:900;
+    font-size:1.15rem;
+    letter-spacing:.3em;
+    line-height:1;
+    padding:.45rem 0;
+    border-top:3px solid #fff;
+    border-bottom:3px solid #fff;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+    z-index:3;
+    pointer-events:none
+}
+.done-stamp.big { font-size:2.1rem; padding:.7rem 0 }
+.is-done img { filter:grayscale(.75) brightness(.85) }
+.lost-card.is-done { opacity:.85 }
+.done-badge {
+    display:inline-flex;
+    align-items:center;
+    gap:.3rem;
+    background:#1f7a3f;
+    color:#fff;
+    font-size:.72rem;
+    font-weight:800;
+    letter-spacing:.06em;
+    border-radius:999px;
+    padding:.2rem .6rem;
+    margin-top:.25rem
+}
+.done-note {
+    background:#e9f6ee;
+    color:#1f5f35;
+    border:1px solid #b8e0c6;
+    border-radius:8px;
+    padding:.55rem .75rem;
+    font-weight:600;
+    margin:.4rem 0 .8rem
+}
+.btn-done { background:#1f7a3f; color:#fff; border-color:#1f7a3f; font-weight:700 }
+.btn-done:hover,.btn-done:focus { background:#17602f; color:#fff; border-color:#17602f }
