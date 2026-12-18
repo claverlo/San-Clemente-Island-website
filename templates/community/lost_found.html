@@ -56,11 +56,11 @@
 			<h2 class="subhead mb-3">Found</h2>
 			<div class="d-flex flex-column gap-3">
 				{% for item in items_found %}
-				<article class="lost-card">
+				<article class="lost-card{% if item.resolved %} is-done{% endif %}">
 					<div class="lost-card-body">
 						<div class="lost-card-top">
 							<div>
-								<h2 class="lost-item-title">Item: {{ item.item }}</h2>
+								<h2 class="lost-item-title">Item: {{ item.item }}</h2>{% if item.resolved %}<span class="done-badge"><i class="bi bi-check-circle-fill"></i> {{ item.done_label }} {{ item.resolved_at|date:"M j" }}</span>{% endif %}
 								{% if item.moderation_status != 'approved' %}
 								<span class="tag">{% if item.moderation_status == 'pending' %}Under review{% else %}{{ item.get_moderation_status_display }}{% endif %}</span>
 								{% endif %}
@@ -68,6 +68,7 @@
 						{% if user.is_authenticated %}
 						{% if user == item.user or user.is_staff or user.is_superuser %}
 						<div class="lost-actions">
+							<form method="post" action="{% url 'lost_found_mark_done' item.pk %}" class="lost-delete-form">{% csrf_token %}{% if item.resolved %}<input type="hidden" name="done" value="0"><button type="submit" class="btn btn-sm btn-outline-secondary" title="Undo">Undo {{ item.done_label|lower }}</button>{% else %}<input type="hidden" name="done" value="1"><button type="submit" class="btn btn-sm btn-done" title="Stamps it {{ item.done_label }}. It stays up for 6 months, then is removed.">Mark {{ item.done_label|lower }}</button>{% endif %}</form>
 							<a class="btn btn-sm btn-outline-primary" href="{% url 'lost_found_edit' item.pk %}">Edit</a>
 							<form method="post" action="{% url 'lost_found_delete' item.pk %}" class="lost-delete-form" onsubmit="return confirm('Delete this report?');">
 								{% csrf_token %}
@@ -84,8 +85,8 @@
 						{% endif %}
 						{% if item.image_1 or item.image_2 %}
 						<div class="lost-images">
-							{% if item.image_1 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}"><img src="{{ item.image_1.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
-							{% if item.image_2 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}"><img src="{{ item.image_2.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
+							{% if item.image_1 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}">{% if item.resolved %}<span class="done-stamp">{{ item.done_label }}</span>{% endif %}<img src="{{ item.image_1.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
+							{% if item.image_2 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}">{% if item.resolved %}<span class="done-stamp">{{ item.done_label }}</span>{% endif %}<img src="{{ item.image_2.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
 						</div>
 						{% elif user != item.user and not user.is_staff and not user.is_superuser and item.moderation_status != 'pending' %}
 						<form method="post" action="{% url 'report_lost_found' item.pk %}" class="mt-2" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">
@@ -105,11 +106,11 @@
 			<h2 class="subhead mb-3">Lost</h2>
 			<div class="d-flex flex-column gap-3">
 				{% for item in items_lost %}
-				<article class="lost-card">
+				<article class="lost-card{% if item.resolved %} is-done{% endif %}">
 					<div class="lost-card-body">
 						<div class="lost-card-top">
 							<div>
-								<h2 class="lost-item-title">Item: {{ item.item }}</h2>
+								<h2 class="lost-item-title">Item: {{ item.item }}</h2>{% if item.resolved %}<span class="done-badge"><i class="bi bi-check-circle-fill"></i> {{ item.done_label }} {{ item.resolved_at|date:"M j" }}</span>{% endif %}
 								{% if item.moderation_status != 'approved' %}
 								<span class="tag">{% if item.moderation_status == 'pending' %}Under review{% else %}{{ item.get_moderation_status_display }}{% endif %}</span>
 								{% endif %}
@@ -117,6 +118,7 @@
 						{% if user.is_authenticated %}
 						{% if user == item.user or user.is_staff or user.is_superuser %}
 						<div class="lost-actions">
+							<form method="post" action="{% url 'lost_found_mark_done' item.pk %}" class="lost-delete-form">{% csrf_token %}{% if item.resolved %}<input type="hidden" name="done" value="0"><button type="submit" class="btn btn-sm btn-outline-secondary" title="Undo">Undo {{ item.done_label|lower }}</button>{% else %}<input type="hidden" name="done" value="1"><button type="submit" class="btn btn-sm btn-done" title="Stamps it {{ item.done_label }}. It stays up for 6 months, then is removed.">Mark {{ item.done_label|lower }}</button>{% endif %}</form>
 							<a class="btn btn-sm btn-outline-primary" href="{% url 'lost_found_edit' item.pk %}">Edit</a>
 							<form method="post" action="{% url 'lost_found_delete' item.pk %}" class="lost-delete-form" onsubmit="return confirm('Delete this report?');">
 								{% csrf_token %}
@@ -133,8 +135,8 @@
 						{% endif %}
 						{% if item.image_1 or item.image_2 %}
 						<div class="lost-images">
-							{% if item.image_1 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}"><img src="{{ item.image_1.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
-							{% if item.image_2 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}"><img src="{{ item.image_2.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
+							{% if item.image_1 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}">{% if item.resolved %}<span class="done-stamp">{{ item.done_label }}</span>{% endif %}<img src="{{ item.image_1.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
+							{% if item.image_2 %}<div class="lost-image-wrap{% if item.moderation_status == 'pending' %} moderation-pending-media{% endif %}">{% if item.resolved %}<span class="done-stamp">{{ item.done_label }}</span>{% endif %}<img src="{{ item.image_2.url }}" alt="Photo for {{ item.item }}">{% if item.moderation_status == 'pending' %}<span class="moderation-pending-ribbon">Image reported inappropriate - under review</span>{% elif user != item.user and not user.is_staff and not user.is_superuser %}<form method="post" action="{% url 'report_lost_found' item.pk %}" class="report-flag-btn" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">{% csrf_token %}<button type="submit" class="icon-btn" title="Report inappropriate"><i class="bi bi-flag"></i></button></form>{% endif %}</div>{% endif %}
 						</div>
 						{% elif user != item.user and not user.is_staff and not user.is_superuser and item.moderation_status != 'pending' %}
 						<form method="post" action="{% url 'report_lost_found' item.pk %}" class="mt-2" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">

@@ -96,6 +96,9 @@ LOST_FOUND_ALERT = "Lost & Found"
 def alert_choices():
     return Listing.CATEGORIES + [(LOST_FOUND_ALERT, LOST_FOUND_ALERT)]
 
+DONE_KEEP_FOR = timedelta(days=183)  # sold / taken / found posts stay up about 6 months, then come down
+
+
 class ActiveListingManager(models.Manager):
     def get_queryset(self):
         return super().get_queryset().filter(deleted_at__isnull=True)
@@ -124,6 +127,7 @@ class Listing(models.Model):
     contact_phone = models.CharField(max_length=30, blank=True)
     image = models.ImageField(upload_to="listings/", blank=True)
     is_sold = models.BooleanField(default=False)
+    sold_at = models.DateTimeField(null=True, blank=True, editable=False)
     moderation_status = models.CharField(max_length=20, choices=MODERATION_STATUS_CHOICES, default="pending")
     moderation_notes = models.CharField(max_length=255, blank=True)
     deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -140,6 +144,29 @@ class Listing(models.Model):
     def restore(self):
         self.deleted_at = None
         self.save(update_fields=["deleted_at"])
+    def save(self, *args, **kwargs):
+        if self.is_sold and not self.sold_at:
+            self.sold_at = timezone.now()
+        elif not self.is_sold:
+            self.sold_at = None
+        if kwargs.get("update_fields") is not None and "is_sold" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"sold_at"}
+        super().save(*args, **kwargs)
+    DONE_WORDS = {"For Sale": ("SOLD", "sold"), "Free": ("TAKEN", "taken")}
+    @property
+    def done_label(self):
+        """The word stamped across the photo once it's gone: SOLD, TAKEN or CLOSED."""
+        return self.DONE_WORDS.get(self.category, ("CLOSED", "closed"))[0]
+    @property
+    def done_word(self):
+        return self.DONE_WORDS.get(self.category, ("CLOSED", "closed"))[1]
+    @property
+    def done_removal_date(self):
+        return self.sold_at + DONE_KEEP_FOR if self.sold_at else None
+    @classmethod
+    def purge_done(cls):
+        """Take down posts marked sold / taken / closed more than 6 months ago."""
+        return cls.objects.filter(is_sold=True, sold_at__lt=timezone.now() - DONE_KEEP_FOR).update(deleted_at=timezone.now())
     @property
     def primary_image_url(self):
         first = self.images.first()
@@ -207,11 +234,37 @@ class LostFound(models.Model):
     image_1 = models.ImageField(upload_to="lost_found/", blank=True)
     image_2 = models.ImageField(upload_to="lost_found/", blank=True)
     resolved = models.BooleanField(default=False)
+    resolved_at = models.DateTimeField(null=True, blank=True, editable=False)
     moderation_status = models.CharField(max_length=20, choices=MODERATION_STATUS_CHOICES, default="pending")
     moderation_notes = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta: ordering = ["-created_at"]
     def __str__(self): return f"{self.kind}: {self.item}"
+    def save(self, *args, **kwargs):
+        if self.resolved and not self.resolved_at:
+            self.resolved_at = timezone.now()
+        elif not self.resolved:
+            self.resolved_at = None
+        if kwargs.get("update_fields") is not None and "resolved" in kwargs["update_fields"]:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"resolved_at"}
+        super().save(*args, **kwargs)
+    @property
+    def done_label(self):
+        """Lost things get FOUND, found things get RETURNED (back with their owner)."""
+        return "FOUND" if self.kind == "Lost" else "RETURNED"
+    @property
+    def done_removal_date(self):
+        return self.resolved_at + DONE_KEEP_FOR if self.resolved_at else None
+    @classmethod
+    def purge_done(cls):
+        """Delete reports marked found / returned more than 6 months ago, photos included."""
+        old = list(cls.objects.filter(resolved=True, resolved_at__lt=timezone.now() - DONE_KEEP_FOR))
+        for item in old:
+            for photo in (item.image_1, item.image_2):
+                if photo:
+                    photo.delete(save=False)
+            item.delete()
+        return len(old)
 
 class SellerMessage(models.Model):
     listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="messages")

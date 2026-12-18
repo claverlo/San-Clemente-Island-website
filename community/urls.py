@@ -6,6 +6,8 @@ urlpatterns = [
     path("listings/new/", views.listing_create, name="listing_create"), path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("listings/<int:pk>/edit/", views.listing_edit, name="listing_edit"), path("listings/<int:pk>/delete/", views.listing_delete, name="listing_delete"),
     path("listings/<int:pk>/report/", views.report_listing, name="report_listing"),
+    path("listings/<int:pk>/done/", views.listing_mark_done, name="listing_mark_done"),
+    path("lost-found/<int:pk>/done/", views.lost_found_mark_done, name="lost_found_mark_done"),
     path("events/", views.events, name="events"), path("announcements/", views.announcements, name="announcements"),
     path("lost-found/", views.lost_found, name="lost_found"), path("emergency/", views.emergency, name="emergency"), path("flights/", views.flights, name="flights"),
     path("lost-found/<int:pk>/edit/", views.lost_found_edit, name="lost_found_edit"),

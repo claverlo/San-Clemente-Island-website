@@ -1185,3 +1185,75 @@ class ContactSpamTests(TestCase):
         page = self.client.get(reverse("contact_admin"))
         self.assertContains(page, 'name="website"')
         self.assertContains(page, 'name="started"')
+
+
+class DoneStampTests(TestCase):
+    def setUp(self):
+        self.seller = User.objects.create_user("seller2", "s2@example.com", "pass12345!")
+        self.other = User.objects.create_user("other2", "o2@example.com", "pass12345!")
+        self.listing = Listing.objects.create(seller=self.seller, title="Grill", description="Works", price=20, category="For Sale",
+                                              condition="Good", contact_email="s2@example.com", moderation_status="approved")
+        self.free = Listing.objects.create(seller=self.seller, title="Couch", description="Comfy", price=0, category="Free",
+                                           condition="Good", contact_email="s2@example.com", moderation_status="approved")
+        self.lost = LostFound.objects.create(user=self.seller, kind="Lost", item="Keys", description="Red tag", location="Galley",
+                                             date=timezone.localdate(), moderation_status="approved")
+
+    def test_seller_marks_sold_and_stamp_shows(self):
+        self.client.force_login(self.seller)
+        self.client.post(reverse("listing_mark_done", args=[self.listing.pk]), {"done": "1"})
+        self.listing.refresh_from_db()
+        self.assertTrue(self.listing.is_sold)
+        self.assertIsNotNone(self.listing.sold_at)
+        self.assertContains(self.client.get(reverse("marketplace")), '<span class="done-stamp">SOLD</span>', html=False)
+        self.assertContains(self.client.get(self.listing.get_absolute_url()), "It will be removed")
+
+    def test_free_stuff_says_taken(self):
+        self.client.force_login(self.seller)
+        self.client.post(reverse("listing_mark_done", args=[self.free.pk]), {"done": "1"})
+        self.assertContains(self.client.get(reverse("marketplace")), '<span class="done-stamp">TAKEN</span>', html=False)
+
+    def test_undo(self):
+        self.client.force_login(self.seller)
+        self.client.post(reverse("listing_mark_done", args=[self.listing.pk]), {"done": "1"})
+        self.client.post(reverse("listing_mark_done", args=[self.listing.pk]), {"done": "0"})
+        self.listing.refresh_from_db()
+        self.assertFalse(self.listing.is_sold)
+        self.assertIsNone(self.listing.sold_at)
+
+    def test_someone_else_cannot_mark_it(self):
+        self.client.force_login(self.other)
+        self.client.post(reverse("listing_mark_done", args=[self.listing.pk]), {"done": "1"})
+        self.client.post(reverse("lost_found_mark_done", args=[self.lost.pk]), {"done": "1"})
+        self.listing.refresh_from_db(); self.lost.refresh_from_db()
+        self.assertFalse(self.listing.is_sold)
+        self.assertFalse(self.lost.resolved)
+
+    def test_lost_item_marked_found_stays_visible(self):
+        self.client.force_login(self.seller)
+        self.client.post(reverse("lost_found_mark_done", args=[self.lost.pk]), {"done": "1"})
+        self.lost.refresh_from_db()
+        self.assertTrue(self.lost.resolved)
+        page = self.client.get(reverse("lost_found"))
+        self.assertContains(page, "Keys")
+        self.assertContains(page, "FOUND")
+
+    def test_removed_after_six_months(self):
+        from .models import DONE_KEEP_FOR
+        self.listing.is_sold = True
+        self.listing.save()
+        self.lost.resolved = True
+        self.lost.save()
+        old = timezone.now() - DONE_KEEP_FOR - timedelta(days=1)
+        Listing.objects.filter(pk=self.listing.pk).update(sold_at=old)
+        LostFound.objects.filter(pk=self.lost.pk).update(resolved_at=old)
+        self.client.get(reverse("marketplace"))
+        self.client.get(reverse("lost_found"))
+        self.assertFalse(Listing.objects.filter(pk=self.listing.pk).exists())
+        self.assertFalse(LostFound.objects.filter(pk=self.lost.pk).exists())
+        self.assertTrue(Listing.objects.filter(pk=self.free.pk).exists())
+
+    def test_recently_sold_is_kept(self):
+        self.listing.is_sold = True
+        self.listing.save()
+        self.client.get(reverse("marketplace"))
+        self.assertTrue(Listing.objects.filter(pk=self.listing.pk).exists())
