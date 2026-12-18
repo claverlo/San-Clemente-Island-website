@@ -1264,12 +1264,12 @@ class ReferralPromoTests(TestCase):
         from .models import ReferralPromo
         promo = ReferralPromo.objects.get()  # created by the migration at $150
         page = self.client.get(reverse("home"))
-        self.assertContains(page, "We both get $150 when you sign up for Starlink")
+        self.assertContains(page, "Get $150 when you sign up for Starlink")
         self.assertContains(page, "referral=RC-DF-11670424-77987-9")
         self.assertContains(page, 'rel="noopener sponsored"')
         promo.reward_amount = 100
         promo.save()
-        self.assertContains(self.client.get(reverse("home")), "We both get $100")
+        self.assertContains(self.client.get(reverse("home")), "Get $100 when")
 
     def test_blank_amount_hides_the_card(self):
         from .models import ReferralPromo
