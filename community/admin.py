@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from django.utils import timezone
-from .models import Announcement, ChatMessage, ContactMessage, ContentReport, Event, Listing, ListingImage, LostFound, Profile, SellerMessage
+from .models import Announcement, ChatMessage, ContactMessage, ContentReport, Event, Listing, ListingImage, LostFound, Profile, ReferralPromo, SellerMessage
 
 
 class UserListingInline(admin.TabularInline):
@@ -177,3 +177,16 @@ class EventAdmin(admin.ModelAdmin):
 
 
 admin.site.register([Announcement, ListingImage, SellerMessage])
+
+
+@admin.register(ReferralPromo)
+class ReferralPromoAdmin(admin.ModelAdmin):
+    """One row only: change the amount when Starlink changes the offer."""
+    list_display = ("__str__", "reward_amount", "updated_at")
+    fields = ("reward_amount", "link")
+
+    def has_add_permission(self, request):
+        return not ReferralPromo.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False

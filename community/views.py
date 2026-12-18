@@ -18,7 +18,7 @@ from .backends import find_accounts
 from .codes import check_code, seconds_until_resend, send_code, wait_text
 from .holidays import month_highlights
 from .forms import AlertSettingsForm, ChatMessageForm, DeleteAccountForm, ContactMessageForm, ListingForm, LostFoundForm, ProfileForm, RegistrationForm, ResetCodeForm, ResetRequestForm, VerifyCodeForm
-from .models import Announcement, ChatMessage, ContactMessage, ContentReport, EmailCode, Event, Listing, ListingImage, LostFound, Profile, LOST_FOUND_ALERT
+from .models import Announcement, ChatMessage, ContactMessage, ContentReport, EmailCode, Event, Listing, ListingImage, LostFound, Profile, ReferralPromo, LOST_FOUND_ALERT
 from .notifications import notify_subscribers
 from .moderation import moderate_text_fields, moderate_uploaded_images
 from .sms import send_phone_verification_text
@@ -182,6 +182,7 @@ def home(request):
         "listings": Listing.objects.filter(is_sold=False, moderation_status="approved")[:4],
         "events": Event.objects.upcoming()[:3],
         "contacts": CONTACTS[:3],
+        "promo": ReferralPromo.current(),
         "categories": Listing.CATEGORIES,
     })
 

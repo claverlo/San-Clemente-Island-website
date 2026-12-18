@@ -1257,3 +1257,29 @@ class DoneStampTests(TestCase):
         self.listing.save()
         self.client.get(reverse("marketplace"))
         self.assertTrue(Listing.objects.filter(pk=self.listing.pk).exists())
+
+
+class ReferralPromoTests(TestCase):
+    def test_card_shows_the_amount_from_admin(self):
+        from .models import ReferralPromo
+        promo = ReferralPromo.objects.get()  # created by the migration at $150
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, "We both get $150 when you sign up for Starlink")
+        self.assertContains(page, "referral=RC-DF-11670424-77987-9")
+        self.assertContains(page, 'rel="noopener sponsored"')
+        promo.reward_amount = 100
+        promo.save()
+        self.assertContains(self.client.get(reverse("home")), "We both get $100")
+
+    def test_blank_amount_hides_the_card(self):
+        from .models import ReferralPromo
+        ReferralPromo.objects.update(reward_amount=None)
+        self.assertNotContains(self.client.get(reverse("home")), "referral-card")
+
+    def test_admin_can_edit_but_not_add_a_second(self):
+        from .models import ReferralPromo
+        boss = User.objects.create_superuser("boss2", "b2@example.com", "pass12345!")
+        self.client.force_login(boss)
+        promo = ReferralPromo.objects.get()
+        self.assertEqual(self.client.get(f"/admin/community/referralpromo/{promo.pk}/change/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/community/referralpromo/add/").status_code, 403)
