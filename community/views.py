@@ -186,6 +186,7 @@ def home(request):
     })
 
 def marketplace(request):
+    Listing.purge_done()
     listings = Listing.objects.filter(moderation_status__in=["approved", "pending"])
     query, category, condition = request.GET.get("q", "").strip(), request.GET.get("category", ""), request.GET.get("condition", "")
     if query: listings = listings.filter(Q(title__icontains=query) | Q(description__icontains=query) | Q(location__icontains=query))
@@ -285,15 +286,16 @@ FLIGHTS_PREVIEW_URL = FLIGHTS_URL + "&hideSidebar"
 def flights(request): return render(request, "community/flights.html", {"flights_url": FLIGHTS_URL})
 
 def lost_found(request):
+    LostFound.purge_done()
     form = LostFoundForm(request.POST or None, request.FILES or None)
     show_post_form = False
     query = request.GET.get("q", "").strip()
     reported_on = request.GET.get("reported_on", "").strip()
     sort = request.GET.get("sort", "newest")
     if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
-        items_query = LostFound.objects.filter(resolved=False)
+        items_query = LostFound.objects.all()
     else:
-        items_query = LostFound.objects.filter(resolved=False, moderation_status__in=["approved", "pending"])
+        items_query = LostFound.objects.filter(moderation_status__in=["approved", "pending"])
 
     if query:
         items_query = items_query.filter(Q(item__icontains=query) | Q(description__icontains=query) | Q(location__icontains=query))
@@ -301,11 +303,12 @@ def lost_found(request):
     if reported_on:
         items_query = items_query.filter(created_at__date=reported_on)
 
+    # Still-missing items first; found / returned ones drop to the bottom.
     if sort == "oldest":
-        items_query = items_query.order_by("created_at")
+        items_query = items_query.order_by("resolved", "created_at")
     else:
         sort = "newest"
-        items_query = items_query.order_by("-created_at")
+        items_query = items_query.order_by("resolved", "-created_at")
 
     if request.method == "POST":
         show_post_form = True
@@ -348,6 +351,40 @@ def lost_found_delete(request, pk):
         item.delete()
         messages.success(request, "Report deleted.")
     return redirect("lost_found")
+
+
+@login_required
+def lost_found_mark_done(request, pk):
+    """The poster (or an admin) marks a report FOUND / RETURNED, or takes that back."""
+    item = get_object_or_404(LostFound, pk=pk)
+    if item.user != request.user and not (request.user.is_staff or request.user.is_superuser):
+        messages.error(request, "Only the person who posted this can mark it.")
+        return redirect("lost_found")
+    if request.method == "POST":
+        item.resolved = request.POST.get("done") == "1"
+        item.save(update_fields=["resolved"])
+        if item.resolved:
+            messages.success(request, f"Marked {item.done_label}. It stays up for 6 months so people know, then it's removed.")
+        else:
+            messages.success(request, "Back to open.")
+    return redirect("lost_found")
+
+
+@login_required
+def listing_mark_done(request, pk):
+    """The seller (or an admin) marks a listing SOLD / TAKEN / CLOSED, or takes that back."""
+    listing = get_object_or_404(Listing, pk=pk)
+    if listing.seller != request.user and not (request.user.is_staff or request.user.is_superuser):
+        messages.error(request, "Only the person who posted this can mark it.")
+        return redirect(listing)
+    if request.method == "POST":
+        listing.is_sold = request.POST.get("done") == "1"
+        listing.save(update_fields=["is_sold"])
+        if listing.is_sold:
+            messages.success(request, f"Marked {listing.done_label}. It stays up for 6 months so people know, then it's removed.")
+        else:
+            messages.success(request, "Back to available.")
+    return redirect(listing)
 
 
 @login_required
