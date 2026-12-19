@@ -12,11 +12,11 @@
 	<a class="chat-close" href="{% url 'home' %}" data-chat-close aria-label="Close chat"><i class="bi bi-x-lg"></i></a>
 </header>
 
-<form method="get" class="chat-search" data-chat-search>
+{% if user.is_authenticated %}<form method="get" class="chat-search" data-chat-search>
 	<i class="bi bi-search"></i>
 	<input type="search" name="q" value="{{ query }}" placeholder="Search, e.g. store hours today" aria-label="Search the chat">
 	<button type="submit">Ask</button>
-</form>
+</form>{% endif %}
 
 {% if messages %}{% for message in messages %}<div class="chat-alert">{{ message }}</div>{% endfor %}{% endif %}
 
@@ -35,7 +35,8 @@
 	</div>
 	{% if chat_messages %}<p class="chat-count">{{ chat_messages|length }} related message{{ chat_messages|length|pluralize }}, newest first</p>{% endif %}
 	{% else %}
-	{% if not chat_messages %}<p class="chat-empty">No messages yet. Be the first to say hi!</p>{% endif %}
+	{% if not user.is_authenticated %}<p class="chat-empty"><i class="bi bi-lock"></i> The Island Chat is for members only.<br><a href="{% url 'login' %}?next=/%3Fchat%3D1" target="_top">Log in</a> or <a href="{% url 'register' %}" target="_top">sign up</a> to read it.</p>
+	{% elif not chat_messages %}<p class="chat-empty">No messages yet. Be the first to say hi!</p>{% endif %}
 	{% endif %}
 	{% for message in chat_messages %}{% include 'community/_chat_message.html' %}{% endfor %}
 	<div id="chat-bottom"></div>
