@@ -195,6 +195,20 @@ def home(request):
         "categories": Listing.CATEGORIES,
     })
 
+def members_only(view):
+    """Posts and the chat are for signed-up members only: send visitors to log in (or sign up) first."""
+    from functools import wraps
+    from django.contrib.auth.views import redirect_to_login
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            messages.info(request, "Please log in or sign up to see posts. They're for island members only.")
+            return redirect_to_login(request.get_full_path())
+        return view(request, *args, **kwargs)
+    return wrapper
+
+@members_only
 def marketplace(request):
     Listing.purge_done()
     listings = Listing.objects.filter(moderation_status__in=["approved", "pending"])
@@ -215,6 +229,7 @@ def marketplace(request):
 
     return render(request, "community/marketplace.html", {"listings": listings, "grouped": grouped, "categories": Listing.CATEGORIES, "conditions": Listing.CONDITIONS, "query": query, "selected_category": category, "selected_condition": condition})
 
+@members_only
 def listing_detail(request, pk):
     if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
         listing = get_object_or_404(Listing.all_objects, pk=pk)
@@ -295,6 +310,7 @@ FLIGHTS_PREVIEW_URL = FLIGHTS_URL + "&hideSidebar"
 
 def flights(request): return render(request, "community/flights.html", {"flights_url": FLIGHTS_URL})
 
+@members_only
 def lost_found(request):
     LostFound.purge_done()
     form = LostFoundForm(request.POST or None, request.FILES or None)
@@ -492,7 +508,7 @@ def visible_chat_messages(user):
         return messages_qs
     if user.is_authenticated:
         return messages_qs.filter(Q(moderation_status="approved") | Q(user=user))
-    return messages_qs.filter(moderation_status="approved")
+    return messages_qs.none()  # members only
 
 @xframe_options_sameorigin
 def chat(request):
@@ -518,7 +534,7 @@ def chat(request):
             return redirect(reverse("chat") + "#chat-bottom")
 
     visible = visible_chat_messages(request.user)
-    query = request.GET.get("q", "").strip()[:200]
+    query = request.GET.get("q", "").strip()[:200] if request.user.is_authenticated else ""
     answer, cited = None, []
     if query:
         chat_messages = with_replies(visible, list(matching_messages(visible, query).order_by("-created_at")[:15]))[:40]
