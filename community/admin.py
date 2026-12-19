@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from django.utils import timezone
-from .models import Announcement, ChatMessage, ContactMessage, ContentReport, Event, Listing, ListingImage, LostFound, Profile, ReferralPromo, SellerMessage
+from .models import Announcement, ChatMessage, ContactMessage, ContentReport, Event, Listing, ListingImage, LostFound, Profile, ReferralPromo, SellerMessage, SiteCheckup
 
 
 class UserListingInline(admin.TabularInline):
@@ -189,4 +189,30 @@ class ReferralPromoAdmin(admin.ModelAdmin):
         return not ReferralPromo.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SiteCheckup)
+class SiteCheckupAdmin(admin.ModelAdmin):
+    """History of the automatic checkups. Read only: the checkup itself writes these."""
+    list_display = ("ran_at", "kind", "status", "first_problem")
+    list_filter = ("ok", "deep")
+    readonly_fields = ("ran_at", "deep", "ok", "problems", "details", "admins")
+
+    @admin.display(description="Check")
+    def kind(self, obj):
+        return "Nightly security" if obj.deep else "Hourly"
+
+    @admin.display(description="Result", boolean=True)
+    def status(self, obj):
+        return obj.ok
+
+    @admin.display(description="Problem")
+    def first_problem(self, obj):
+        return obj.problems.splitlines()[0][:100] if obj.problems else ""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
