@@ -1379,3 +1379,58 @@ class PhotoSavingTests(TestCase):
         shrink_new_photos(item)
         self.assertTrue(item.image_1.name.endswith(".jpg"))
         self.assertFalse(item.image_2)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class RealPhonePostingTests(TestCase):
+    """Post the way a real browser does: security code checked, photos attached."""
+    def setUp(self):
+        from django.test import Client
+        self.user = User.objects.create_user("poster", password="testpass123")
+        Profile.objects.create(user=self.user, phone="555-555-0100", email_verified=True, phone_verified=True)
+        self.browser = Client(enforce_csrf_checks=True)
+        self.browser.login(username="poster", password="testpass123")
+
+    def photo(self, name):
+        from io import BytesIO
+        from PIL import Image
+        buf = BytesIO()
+        Image.new("RGB", (3000, 2000), (200, 80, 40)).save(buf, format="JPEG")
+        return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
+
+    def code_from(self, url):
+        page = self.browser.get(url)
+        self.assertEqual(page.status_code, 200)
+        return re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page.content.decode()).group(1)
+
+    def test_post_listing_with_photos(self):
+        code = self.code_from(reverse("listing_create"))
+        response = self.browser.post(reverse("listing_create"), {
+            "csrfmiddlewaretoken": code, "title": "Kayak paddle", "category": "For Sale", "condition": "Good",
+            "price": "30.00", "location": "Wilson Cove", "description": "Lightly used.",
+            "contact_email": "poster@example.com", "contact_phone": "555-555-0100",
+            "photos": [self.photo("a.jpg"), self.photo("b.jpg")],
+        })
+        listing = Listing.objects.get(title="Kayak paddle")
+        self.assertRedirects(response, reverse("listing_detail", args=[listing.pk]))
+        self.assertEqual(listing.images.count(), 2)
+        self.assertTrue(all(p.image.name.endswith(".jpg") for p in listing.images.all()))
+
+    def test_post_lost_found_with_photo(self):
+        code = self.code_from(reverse("lost_found"))
+        response = self.browser.post(reverse("lost_found"), {
+            "csrfmiddlewaretoken": code, "kind": "Found", "item": "Sunglasses", "description": "Black frames",
+            "location": "Wilson Cove", "date": timezone.localdate().isoformat(), "contact_name": "Leo",
+            "contact_method": "phone", "contact_phone": "555-555-0100", "image_1": self.photo("glasses.jpg"),
+        })
+        self.assertRedirects(response, reverse("lost_found"))
+        item = LostFound.objects.get(item="Sunglasses")
+        self.assertTrue(item.image_1.name.endswith(".jpg"))
+
+    def test_post_without_code_is_refused(self):
+        response = self.browser.post(reverse("listing_create"), {"title": "No code"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_app_worker_leaves_form_posts_alone(self):
+        worker = self.client.get("/sw.js").content.decode()
+        self.assertIn("event.request.method !== 'GET'", worker)
