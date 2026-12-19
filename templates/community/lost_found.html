@@ -68,7 +68,7 @@
 						{% if user.is_authenticated %}
 						{% if user == item.user or user.is_staff or user.is_superuser %}
 						<div class="lost-actions">
-							<form method="post" action="{% url 'lost_found_mark_done' item.pk %}" class="lost-delete-form">{% csrf_token %}{% if item.resolved %}<input type="hidden" name="done" value="0"><button type="submit" class="btn btn-sm btn-outline-secondary" title="Undo">Undo {{ item.done_label|lower }}</button>{% else %}<input type="hidden" name="done" value="1"><button type="submit" class="btn btn-sm btn-done" title="Stamps it {{ item.done_label }}. It stays up for 6 months, then is removed.">Mark {{ item.done_label|lower }}</button>{% endif %}</form>
+							<form method="post" action="{% url 'lost_found_mark_done' item.pk %}" class="lost-delete-form">{% csrf_token %}{% if item.resolved %}<input type="hidden" name="done" value="0"><button type="submit" class="btn btn-sm btn-outline-secondary" title="Undo">Undo {{ item.done_label|lower }}</button>{% else %}<input type="hidden" name="done" value="1"><button type="submit" class="btn btn-sm btn-done" title="Stamps it {{ item.done_label }}. It stays up for 3 months, then is removed.">Mark {{ item.done_label|lower }}</button>{% endif %}</form>
 							<a class="btn btn-sm btn-outline-primary" href="{% url 'lost_found_edit' item.pk %}">Edit</a>
 							<form method="post" action="{% url 'lost_found_delete' item.pk %}" class="lost-delete-form" onsubmit="return confirm('Delete this report?');">
 								{% csrf_token %}
@@ -118,7 +118,7 @@
 						{% if user.is_authenticated %}
 						{% if user == item.user or user.is_staff or user.is_superuser %}
 						<div class="lost-actions">
-							<form method="post" action="{% url 'lost_found_mark_done' item.pk %}" class="lost-delete-form">{% csrf_token %}{% if item.resolved %}<input type="hidden" name="done" value="0"><button type="submit" class="btn btn-sm btn-outline-secondary" title="Undo">Undo {{ item.done_label|lower }}</button>{% else %}<input type="hidden" name="done" value="1"><button type="submit" class="btn btn-sm btn-done" title="Stamps it {{ item.done_label }}. It stays up for 6 months, then is removed.">Mark {{ item.done_label|lower }}</button>{% endif %}</form>
+							<form method="post" action="{% url 'lost_found_mark_done' item.pk %}" class="lost-delete-form">{% csrf_token %}{% if item.resolved %}<input type="hidden" name="done" value="0"><button type="submit" class="btn btn-sm btn-outline-secondary" title="Undo">Undo {{ item.done_label|lower }}</button>{% else %}<input type="hidden" name="done" value="1"><button type="submit" class="btn btn-sm btn-done" title="Stamps it {{ item.done_label }}. It stays up for 3 months, then is removed.">Mark {{ item.done_label|lower }}</button>{% endif %}</form>
 							<a class="btn btn-sm btn-outline-primary" href="{% url 'lost_found_edit' item.pk %}">Edit</a>
 							<form method="post" action="{% url 'lost_found_delete' item.pk %}" class="lost-delete-form" onsubmit="return confirm('Delete this report?');">
 								{% csrf_token %}
