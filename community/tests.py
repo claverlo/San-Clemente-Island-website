@@ -490,6 +490,29 @@ class ChatTests(TestCase):
         self.client.post(reverse("chat_delete", args=[message.pk]))
         self.assertFalse(ChatMessage.objects.filter(pk=message.pk).exists())
 
+    def test_author_can_edit_own_message(self):
+        message = ChatMessage.objects.create(user=self.user, body="Store opens at 9")
+        self.client.login(username="sailor", password="testpass123")
+        self.assertContains(self.client.get(reverse("chat")), reverse("chat_edit", args=[message.pk]))
+        self.client.post(reverse("chat_edit", args=[message.pk]), {"body": "Store opens at 10"})
+        message.refresh_from_db()
+        self.assertEqual(message.body, "Store opens at 10")
+        self.assertIsNotNone(message.edited_at)
+        self.assertContains(self.client.get(reverse("chat")), "(edited)")
+
+    def test_cannot_edit_someone_elses_message_or_blank_it(self):
+        message = ChatMessage.objects.create(user=self.other, body="Original")
+        self.client.login(username="sailor", password="testpass123")
+        self.assertNotContains(self.client.get(reverse("chat")), reverse("chat_edit", args=[message.pk]))
+        self.client.post(reverse("chat_edit", args=[message.pk]), {"body": "Hacked"})
+        message.refresh_from_db()
+        self.assertEqual(message.body, "Original")
+        self.client.login(username="diver", password="testpass123")
+        self.client.post(reverse("chat_edit", args=[message.pk]), {"body": "   "})
+        message.refresh_from_db()
+        self.assertEqual(message.body, "Original")
+        self.assertIsNone(message.edited_at)
+
     def test_search_includes_replies_that_dont_repeat_the_question(self):
         self.client.login(username="sailor", password="testpass123")
         ChatMessage.objects.create(user=self.user, body="Anybody know the store hours today?")

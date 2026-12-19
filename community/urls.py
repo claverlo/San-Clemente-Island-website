@@ -27,6 +27,7 @@ urlpatterns = [
     path("contact/", views.contact_admin, name="contact_admin"),
     path("chat/", views.chat, name="chat"), path("chat/updates/", views.chat_updates, name="chat_updates"),
     path("chat/<int:pk>/delete/", views.chat_delete, name="chat_delete"),
+    path("chat/<int:pk>/edit/", views.chat_edit, name="chat_edit"),
     path("manifest.webmanifest", views.app_manifest, name="app_manifest"), path("sw.js", views.service_worker, name="service_worker"),
     path("offline/", views.offline, name="offline"),
     path("account/delete/", views.delete_account, name="delete_account"), path("alerts/off/<uuid:token>/", views.alerts_off, name="alerts_off"),

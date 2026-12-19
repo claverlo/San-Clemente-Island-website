@@ -579,6 +579,27 @@ def chat_delete(request, pk):
         messages.success(request, "Message deleted.")
     return redirect("chat")
 
+@login_required
+def chat_edit(request, pk):
+    chat_message = get_object_or_404(ChatMessage, pk=pk)
+    if chat_message.user != request.user:
+        messages.error(request, "You can only edit your own messages.")
+        return redirect("chat")
+    if request.method == "POST":
+        body = request.POST.get("body", "").strip()[:1000]
+        if not body and not chat_message.image:
+            messages.error(request, "A message can't be empty. Use Delete to remove it.")
+        elif body != chat_message.body:
+            status, reason = run_moderation([body], [])
+            chat_message.body = body
+            chat_message.edited_at = timezone.now()
+            chat_message.moderation_status = "approved" if status == "approved" else "pending"
+            chat_message.moderation_notes = reason
+            chat_message.save(update_fields=["body", "edited_at", "moderation_status", "moderation_notes"])
+            if chat_message.moderation_status != "approved":
+                messages.success(request, "Your edit was sent to admin for review before others can see it.")
+    return redirect(reverse("chat") + f"#m{chat_message.pk}")
+
 def report_chat_message(request, pk):
     chat_message = get_object_or_404(ChatMessage, pk=pk)
     if request.method == "POST":
