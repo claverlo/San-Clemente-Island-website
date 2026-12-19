@@ -889,7 +889,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 })();
 
-/* Live flight maps: start on the island, or on the visitor's own spot once they allow their location. */
+/* Live flight maps: the map inside the page always shows the island. "Center on my location"
+   opens the full map in a new tab at the visitor's spot (reloading the embedded map makes
+   ADS-B Exchange show "flight data could not be verified"). */
 document.querySelectorAll('[data-flight-map]').forEach((box) => {
   const frame = box.querySelector('iframe');
   const button = box.querySelector('[data-flight-locate]');
@@ -899,27 +901,22 @@ document.querySelectorAll('[data-flight-map]').forEach((box) => {
     return;
   }
   const label = button.querySelector('span');
-  const centerOn = (position) => {
+  const reset = () => { label.textContent = 'Center on my location'; button.disabled = false; };
+  button.addEventListener('click', () => {
+    const tab = window.open('', '_blank');  // open now, while it still counts as a tap
     const url = new URL(frame.src);
-    url.searchParams.set('lat', position.coords.latitude.toFixed(4));
-    url.searchParams.set('lon', position.coords.longitude.toFixed(4));
-    frame.src = url.toString();
-    label.textContent = 'Centered on you';
-    button.disabled = false;
-  };
-  const locate = () => {
+    url.searchParams.delete('hideSidebar');
     label.textContent = 'Finding you...';
     button.disabled = true;
-    navigator.geolocation.getCurrentPosition(centerOn, () => {
+    navigator.geolocation.getCurrentPosition((position) => {
+      url.searchParams.set('lat', position.coords.latitude.toFixed(4));
+      url.searchParams.set('lon', position.coords.longitude.toFixed(4));
+      if (tab) tab.location = url.toString(); else window.location = url.toString();
+      reset();
+    }, () => {
+      if (tab) tab.close();
       label.textContent = 'Location blocked - showing the island';
       button.disabled = false;
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
-  };
-  button.addEventListener('click', locate);
-  // Already allowed before? Center on them right away, without asking again.
-  if (navigator.permissions && navigator.permissions.query) {
-    navigator.permissions.query({ name: 'geolocation' }).then((status) => {
-      if (status.state === 'granted') locate();
-    }).catch(() => {});
-  }
+  });
 });
