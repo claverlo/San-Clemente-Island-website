@@ -18,7 +18,16 @@ class CommunityTests(TestCase):
         Profile.objects.create(user=self.user, phone="555-555-0100", email_verified=True, phone_verified=True)
         self.listing = Listing.objects.create(seller=self.user, title="Bike", description="Good bike", price=100, category="For Sale", condition="Good", contact_email="seller@example.com", contact_phone="555-555-0100", moderation_status="approved")
     def test_public_pages(self):
-        for name in ["home", "marketplace", "events", "announcements", "lost_found", "emergency"]: self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        for name in ["home", "events", "announcements", "emergency"]: self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_posts_are_members_only(self):
+        for url in [reverse("marketplace"), reverse("lost_found"), self.listing.get_absolute_url()]:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response["Location"].startswith(reverse("login")))
+        self.client.login(username="sailor", password="testpass123")
+        for url in [reverse("marketplace"), reverse("lost_found"), self.listing.get_absolute_url()]:
+            self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_homepage_uses_community_post_label(self):
         response = self.client.get(reverse("home"))
@@ -70,6 +79,7 @@ class CommunityTests(TestCase):
         self.assertTrue(Event.objects.filter(pk=upcoming.pk).exists())
 
     def test_marketplace_search(self):
+        self.client.login(username="sailor", password="testpass123")
         response = self.client.get(reverse("marketplace"), {"q": "Bike"}); self.assertContains(response, "Bike")
     def test_create_requires_login(self): self.assertEqual(self.client.get(reverse("listing_create")).status_code, 302)
     def test_owner_can_edit(self):
@@ -86,6 +96,7 @@ class CommunityTests(TestCase):
         self.assertEqual(listing.seller, self.user)
 
     def test_listing_shows_direct_contact_details(self):
+        self.client.login(username="sailor", password="testpass123")
         response = self.client.get(self.listing.get_absolute_url())
         self.assertContains(response, "seller@example.com")
         self.assertContains(response, "555-555-0100")
@@ -172,6 +183,7 @@ class CommunityTests(TestCase):
     def test_chat_never_shows_an_email_as_the_name(self):
         user = User.objects.create_user("pat@example.com", email="pat@example.com", password="x")
         ChatMessage.objects.create(user=user, body="hello")
+        self.client.login(username="sailor", password="testpass123")
         page = self.client.get(reverse("chat")).content.decode()
         self.assertNotIn("pat@example.com", page)
         self.assertIn("<strong>pat</strong>", page)
@@ -308,6 +320,7 @@ class CommunityTests(TestCase):
             moderation_status="approved",
         )
 
+        self.client.login(username="other_lf_user", password="otherpass123")
         public_response = self.client.get(reverse("lost_found"))
         self.assertContains(public_response, "Approved wallet")
         self.assertContains(public_response, "Pending sweater")
@@ -388,11 +401,16 @@ class ChatTests(TestCase):
         for user in (self.user, self.other):
             Profile.objects.create(user=user, phone="", email_verified=True)
 
-    def test_anyone_can_read_but_must_log_in_to_post(self):
+    def test_visitors_cannot_read_or_post(self):
         ChatMessage.objects.create(user=self.other, body="Hello island")
         response = self.client.get(reverse("chat"))
-        self.assertContains(response, "Hello island")
-        self.assertContains(response, "Log in")
+        self.assertNotContains(response, "Hello island")
+        self.assertContains(response, "members only")
+        self.assertNotIn("Hello island", self.client.get(reverse("chat_updates")).json()["html"])
+        self.assertNotContains(self.client.get(reverse("chat"), {"q": "hello"}), "Hello island")
+        self.client.login(username="sailor", password="testpass123")
+        self.assertContains(self.client.get(reverse("chat")), "Hello island")
+        self.client.logout()
         self.client.post(reverse("chat"), {"body": "sneaky"})
         self.assertFalse(ChatMessage.objects.filter(body="sneaky").exists())
 
@@ -428,6 +446,7 @@ class ChatTests(TestCase):
         self.assertTrue(fresh.image)
 
     def test_search_shows_matching_messages_without_ai(self):
+        self.client.login(username="sailor", password="testpass123")
         ChatMessage.objects.create(user=self.other, body="Anyone want to go fishing?")
         ChatMessage.objects.create(user=self.other, body="The store hours today are 0800 to 1500")
         response = self.client.get(reverse("chat"), {"q": "does anybody know the store hours today"})
@@ -436,6 +455,7 @@ class ChatTests(TestCase):
         self.assertContains(response, "1 related message")
 
     def test_search_shows_ai_answer_crediting_the_poster(self):
+        self.client.login(username="sailor", password="testpass123")
         hours = ChatMessage.objects.create(user=self.other, body="Store is open 8 to 3 today")
         with patch("community.views.ai_answer", return_value=("According to diver, the store is open 8 to 3.", [hours.pk])) as mocked:
             response = self.client.get(reverse("chat"), {"q": "store hours"})
@@ -452,6 +472,7 @@ class ChatTests(TestCase):
         self.assertNotContains(self.client.get(reverse("chat")), "Rude message")
 
     def test_updates_returns_only_new_visible_messages(self):
+        self.client.login(username="sailor", password="testpass123")
         first = ChatMessage.objects.create(user=self.other, body="First")
         ChatMessage.objects.create(user=self.other, body="Second")
         ChatMessage.objects.create(user=self.other, body="Hidden", moderation_status="pending")
@@ -470,6 +491,7 @@ class ChatTests(TestCase):
         self.assertFalse(ChatMessage.objects.filter(pk=message.pk).exists())
 
     def test_search_includes_replies_that_dont_repeat_the_question(self):
+        self.client.login(username="sailor", password="testpass123")
         ChatMessage.objects.create(user=self.user, body="Anybody know the store hours today?")
         ChatMessage.objects.create(user=self.other, body="Open 0800 to 1500")
         response = self.client.get(reverse("chat"), {"q": "store hours"})
@@ -1246,6 +1268,7 @@ class DoneStampTests(TestCase):
         old = timezone.now() - DONE_KEEP_FOR - timedelta(days=1)
         Listing.objects.filter(pk=self.listing.pk).update(sold_at=old)
         LostFound.objects.filter(pk=self.lost.pk).update(resolved_at=old)
+        self.client.force_login(self.other)
         self.client.get(reverse("marketplace"))
         self.client.get(reverse("lost_found"))
         self.assertFalse(Listing.objects.filter(pk=self.listing.pk).exists())
@@ -1512,3 +1535,12 @@ class SiteCheckupTests(TestCase):
         self.run_checkup()
         self.client.force_login(self.boss)
         self.assertEqual(self.client.get("/admin/community/sitecheckup/").status_code, 200)
+
+
+class LoginRedirectTests(TestCase):
+    def test_pages_needing_an_account_send_visitors_to_the_real_login_page(self):
+        for name in ["listing_create", "dashboard", "notifications"]:
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response["Location"].startswith(reverse("login") + "?next="), response["Location"])
+            self.assertEqual(self.client.get(response["Location"]).status_code, 200)
