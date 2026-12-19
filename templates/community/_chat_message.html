@@ -2,6 +2,7 @@
 	<div class="chat-meta">
 		<strong>{{ message.user|display_name }}</strong>
 		<time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"M j, g:i A" }}</time>
+		{% if message.edited_at %}<span class="chat-edited">(edited)</span>{% endif %}
 		{% if message.moderation_status != 'approved' %}<span class="chat-tag">Under review</span>{% endif %}
 	</div>
 	{% if message.body %}<p class="chat-body">{{ message.body|linebreaksbr }}</p>{% endif %}
@@ -13,6 +14,15 @@
 	<p class="chat-expired"><i class="bi bi-image"></i> Photo removed after 7 days</p>
 	{% endif %}
 	<div class="chat-actions">
+		{% if message.user == user %}
+		<details class="chat-edit">
+			<summary class="chat-link">Edit</summary>
+			<form method="post" action="{% url 'chat_edit' message.pk %}">{% csrf_token %}
+				<textarea name="body" rows="2" maxlength="1000" aria-label="Edit your message">{{ message.body }}</textarea>
+				<button class="chat-link">Save</button>
+			</form>
+		</details>
+		{% endif %}
 		{% if message.user == user or user.is_staff or user.is_superuser %}
 		<form method="post" action="{% url 'chat_delete' message.pk %}" onsubmit="return confirm('Delete this message?')">{% csrf_token %}<button class="chat-link">Delete</button></form>
 		{% endif %}

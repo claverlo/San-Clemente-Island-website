@@ -191,6 +191,7 @@ html,body {
 .chat-actions {
     display:flex;
     flex-wrap:wrap;
+    align-items:flex-start;
     gap:10px;
     margin-top:4px
 }
@@ -198,23 +199,50 @@ html,body {
     margin:0
 }
 .chat-link {
+    display:inline-block;
+    margin:0;
     padding:0;
     border:0;
     background:none;
     color:var(--muted);
     font:inherit;
     font-size:.75rem;
+    line-height:1.5;
+    vertical-align:top;
     text-decoration:underline;
     cursor:pointer
 }
 .chat-link.danger {
     color:var(--red)
 }
-.chat-report summary {
+.chat-report summary, .chat-edit summary {
     list-style:none
 }
-.chat-report summary::-webkit-details-marker {
+.chat-report summary::-webkit-details-marker, .chat-edit summary::-webkit-details-marker {
     display:none
+}
+.chat-edit[open] {
+    flex-basis:100%
+}
+.chat-edit form {
+    display:flex;
+    gap:6px;
+    align-items:flex-end;
+    margin-top:4px
+}
+.chat-edit textarea {
+    min-width:0;
+    flex:1;
+    padding:6px 8px;
+    border:1px solid #d3dde7;
+    border-radius:8px;
+    font:inherit;
+    font-size:.9rem;
+    resize:vertical
+}
+.chat-edited {
+    color:var(--muted);
+    font-size:.75rem
 }
 .chat-report form {
     display:flex;
