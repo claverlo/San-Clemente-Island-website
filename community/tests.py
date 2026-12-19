@@ -1434,3 +1434,81 @@ class RealPhonePostingTests(TestCase):
     def test_app_worker_leaves_form_posts_alone(self):
         worker = self.client.get("/sw.js").content.decode()
         self.assertIn("event.request.method !== 'GET'", worker)
+
+
+@override_settings(REPORT_ADMIN_EMAIL="owner@example.com", ERROR_LOG_PATH="")
+class SiteCheckupTests(TestCase):
+    CMD = "community.management.commands.site_checkup"
+
+    def setUp(self):
+        from .models import Notification, SiteCheckup
+        self.Notification, self.SiteCheckup = Notification, SiteCheckup
+        self.boss = User.objects.create_superuser("boss4", "b4@example.com", "pass12345!")
+
+    def run_checkup(self, *args, pages=None):
+        from io import StringIO
+        out = StringIO()
+        with patch(f"{self.CMD}.check_pages", return_value=pages or []), \
+             patch(f"{self.CMD}.check_https", return_value=([], 80)), \
+             patch(f"{self.CMD}.check_vulnerabilities", return_value=([], "no known security holes")), \
+             patch(f"{self.CMD}.check_security_settings", return_value=[]):
+            call_command("site_checkup", *args, stdout=out)
+        return out.getvalue()
+
+    def test_all_good_is_quiet_and_saved(self):
+        self.assertIn("ALL GOOD", self.run_checkup())
+        self.assertTrue(self.SiteCheckup.objects.get().ok)
+        self.assertFalse(self.Notification.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_page_down_alerts_once_a_day_then_back_to_normal(self):
+        self.run_checkup(pages=["Page / did not load (timed out)."])
+        self.assertEqual(self.Notification.objects.filter(user=self.boss).count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("did not load", mail.outbox[0].body)
+        self.run_checkup(pages=["Page / did not load (timed out)."])  # same problem an hour later
+        self.assertEqual(len(mail.outbox), 1)
+        self.run_checkup()  # fixed
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("back to normal", mail.outbox[1].subject)
+
+    def test_new_admin_account_is_flagged(self):
+        self.run_checkup()
+        User.objects.create_user("sneaky", password="x" * 12, is_staff=True)
+        out = self.run_checkup()
+        self.assertIn("New admin account(s): sneaky", out)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_password_guessing_is_flagged(self):
+        from .models import RateLimitHit
+        RateLimitHit.objects.bulk_create([RateLimitHit(key="login-fail-ip:1.2.3.4") for _ in range(35)])
+        self.assertIn("wrong-password tries", self.run_checkup())
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_server_crash_in_log_is_flagged(self):
+        from datetime import timezone as dtz
+        now = timezone.now().astimezone(dtz.utc)
+        old = (now - timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S")
+        new = (now - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as log:
+            log.write(f"{old},100: Internal Server Error: /old/\n{new},200: Internal Server Error: /listings/new/\n{new},300: Not Found: /x\n")
+        with override_settings(ERROR_LOG_PATH=log.name):
+            out = self.run_checkup()
+        self.assertIn("1 server error(s)", out)
+        self.assertIn("/listings/new/", out)
+
+    def test_deep_check_runs_security_parts(self):
+        out = self.run_checkup("--deep")
+        self.assertIn("https certificate good for 80 more days", out)
+        self.assertIn("no known security holes", out)
+        self.assertTrue(self.SiteCheckup.objects.get().deep)
+
+    def test_real_security_settings_check_flags_debug(self):
+        from community.management.commands.site_checkup import check_security_settings
+        with override_settings(DEBUG=True):
+            self.assertTrue(any("Debug mode is ON" in p for p in check_security_settings()))
+
+    def test_admin_history_page_loads(self):
+        self.run_checkup()
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get("/admin/community/sitecheckup/").status_code, 200)

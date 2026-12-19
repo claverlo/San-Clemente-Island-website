@@ -395,3 +395,21 @@ class ReferralPromo(models.Model):
     def current(cls):
         """The card to show, or None when it's turned off."""
         return cls.objects.filter(reward_amount__isnull=False).exclude(reward_amount=0).first()
+
+
+class SiteCheckup(models.Model):
+    """One run of the automatic checkup (manage.py site_checkup). Shown read-only in the admin."""
+    ran_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    deep = models.BooleanField(default=False, help_text="The nightly full security check, not the hourly quick one.")
+    ok = models.BooleanField(default=True)
+    problems = models.TextField(blank=True)
+    details = models.TextField(blank=True)
+    admins = models.TextField(blank=True, help_text="Usernames that had admin rights at this check.")
+
+    class Meta:
+        ordering = ["-ran_at"]
+        verbose_name = "site checkup"
+
+    def __str__(self):
+        kind = "Nightly security check" if self.deep else "Hourly check"
+        return f"{kind} {self.ran_at:%b %d %H:%M}: {'all good' if self.ok else 'PROBLEM'}"

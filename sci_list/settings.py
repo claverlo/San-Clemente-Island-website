@@ -47,6 +47,10 @@ STORAGE_ROOT = os.environ.get("STORAGE_ROOT", str(Path.home()))
 STORAGE_LIMIT_GB = float(os.environ.get("STORAGE_LIMIT_GB", "5"))
 STORAGE_WARN_PERCENT = float(os.environ.get("STORAGE_WARN_PERCENT", "90"))
 
+# Automatic checkup (manage.py site_checkup, hourly; --deep nightly).
+SITE_URL = os.environ.get("SITE_URL", "https://www.sciconnect.net")
+ERROR_LOG_PATH = os.environ.get("ERROR_LOG_PATH", "/var/log/www.sciconnect.net.error.log")
+
 # Island map (mapapi app + React frontend under map_frontend/), mounted at /map/
 # Admin access uses the site's real Django staff accounts (/admin/login/), not a shared password.
 MAP_FRONTEND_DIST_DIR = BASE_DIR / "map_frontend" / "dist"
