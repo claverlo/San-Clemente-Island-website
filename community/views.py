@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from random import randint
-from .chat import ai_answer, matching_messages, shrink_photo, with_replies
+from .chat import ai_answer, matching_messages, shrink_photo, shrink_upload, with_replies
 from .backends import find_accounts
 from .codes import check_code, seconds_until_resend, send_code, wait_text
 from .holidays import month_highlights
@@ -31,6 +31,15 @@ CONTACTS = [
     ("Security", "(619) 572-6930", "Security desk and non-emergency response"),
     ("Air Terminal", "(619) 524-9182", "Flight and passenger information"),
 ]
+
+
+def shrink_new_photos(item):
+    """Make newly uploaded Lost & Found photos smaller before they're saved."""
+    from django.core.files.uploadedfile import UploadedFile
+    for field in ("image_1", "image_2"):
+        photo = getattr(item, field)
+        if photo and isinstance(getattr(photo, "file", None), UploadedFile) and not photo._committed:
+            setattr(item, field, shrink_upload(photo.file))
 
 def send_verification_email(request, profile):
     verification_url = request.build_absolute_uri(
@@ -231,7 +240,7 @@ def listing_create(request):
         listing.moderation_notes = reason
         listing.save()
         for photo in form.cleaned_data["photos"]:
-            ListingImage.objects.create(listing=listing, image=photo)
+            ListingImage.objects.create(listing=listing, image=shrink_upload(photo))
         if status == "approved":
             notify_subscribers(request, listing.category, listing.title, listing.get_absolute_url(), request.user, text=listing.description)
             messages.success(request, "Listing published successfully.")
@@ -255,7 +264,7 @@ def listing_edit(request, pk):
         new_photos = form.cleaned_data["photos"]
         if new_photos:
             for photo in new_photos:
-                ListingImage.objects.create(listing=listing, image=photo)
+                ListingImage.objects.create(listing=listing, image=shrink_upload(photo))
         if status == "approved":
             messages.success(request, "Listing updated.")
         else:
@@ -324,6 +333,7 @@ def lost_found(request):
             )
             item.moderation_status = status
             item.moderation_notes = reason
+            shrink_new_photos(item)
             item.save()
             if status == "approved":
                 notify_subscribers(request, LOST_FOUND_ALERT, f"{item.kind}: {item.item}", reverse("lost_found"), request.user, text=item.description)
@@ -365,7 +375,7 @@ def lost_found_mark_done(request, pk):
         item.resolved = request.POST.get("done") == "1"
         item.save(update_fields=["resolved"])
         if item.resolved:
-            messages.success(request, f"Marked {item.done_label}. It stays up for 6 months so people know, then it's removed.")
+            messages.success(request, f"Marked {item.done_label}. It stays up for 3 months so people know, then it's removed.")
         else:
             messages.success(request, "Back to open.")
     return redirect("lost_found")
@@ -382,7 +392,7 @@ def listing_mark_done(request, pk):
         listing.is_sold = request.POST.get("done") == "1"
         listing.save(update_fields=["is_sold"])
         if listing.is_sold:
-            messages.success(request, f"Marked {listing.done_label}. It stays up for 6 months so people know, then it's removed.")
+            messages.success(request, f"Marked {listing.done_label}. It stays up for 3 months so people know, then it's removed.")
         else:
             messages.success(request, "Back to available.")
     return redirect(listing)
@@ -403,6 +413,7 @@ def lost_found_edit(request, pk):
         )
         item.moderation_status = status
         item.moderation_notes = reason
+        shrink_new_photos(item)
         item.save()
         if status == "approved":
             messages.success(request, "Report updated.")

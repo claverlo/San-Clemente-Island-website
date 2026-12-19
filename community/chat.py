@@ -25,6 +25,8 @@ STOP_WORDS = {
 
 def shrink_photo(uploaded):
     """Re-encode an uploaded photo as a JPEG no larger than MAX_PHOTO_SIDE on its longest side."""
+    if hasattr(uploaded, "seek"):
+        uploaded.seek(0)
     image = ImageOps.exif_transpose(Image.open(uploaded))
     image.thumbnail((MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
     if image.mode != "RGB":
@@ -33,6 +35,16 @@ def shrink_photo(uploaded):
     image.save(buffer, format="JPEG", quality=80, optimize=True)
     name = re.sub(r"\.[^.]+$", "", uploaded.name.rsplit("/", 1)[-1]) or "photo"
     return ContentFile(buffer.getvalue(), name=f"{name}.jpg")
+
+
+def shrink_upload(uploaded):
+    """shrink_photo, but keep the original file if it can't be read as a picture."""
+    try:
+        return shrink_photo(uploaded)
+    except Exception:
+        if hasattr(uploaded, "seek"):
+            uploaded.seek(0)
+        return uploaded
 
 
 def search_terms(question):
