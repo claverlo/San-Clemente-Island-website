@@ -1237,7 +1237,7 @@ class DoneStampTests(TestCase):
         self.assertContains(page, "Keys")
         self.assertContains(page, "FOUND")
 
-    def test_removed_after_six_months(self):
+    def test_removed_after_three_months(self):
         from .models import DONE_KEEP_FOR
         self.listing.is_sold = True
         self.listing.save()
@@ -1331,3 +1331,51 @@ class StorageAlertTests(TestCase):
             open(os_path.join(d, "a.bin"), "wb").write(b"x" * 1000)
             open(os_path.join(d, "sub", "b.bin"), "wb").write(b"x" * 500)
             self.assertEqual(folder_size(d), 1500)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class PhotoSavingTests(TestCase):
+    def big_photo(self, name="big.png"):
+        from io import BytesIO
+        from PIL import Image
+        buf = BytesIO()
+        Image.new("RGB", (4000, 3000), (30, 120, 200)).save(buf, format="PNG")
+        return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+    def test_keep_time_is_three_months(self):
+        from .models import DONE_KEEP_FOR
+        self.assertEqual(DONE_KEEP_FOR.days, 92)
+
+    def test_shrink_upload_makes_small_jpeg(self):
+        from PIL import Image
+        from .chat import shrink_upload, MAX_PHOTO_SIDE
+        small = shrink_upload(self.big_photo())
+        self.assertTrue(small.name.endswith(".jpg"))
+        self.assertLessEqual(max(Image.open(small).size), MAX_PHOTO_SIDE)
+
+    def test_shrink_upload_keeps_non_pictures(self):
+        from .chat import shrink_upload
+        f = SimpleUploadedFile("notes.png", b"not really a picture", content_type="image/png")
+        self.assertIs(shrink_upload(f), f)
+
+    def test_purged_listing_photos_are_deleted(self):
+        import os
+        from .models import DONE_KEEP_FOR
+        seller = User.objects.create_user("phseller", "ph@example.com", "pass12345!")
+        listing = Listing.objects.create(seller=seller, title="Couch", description="Comfy", price=20, category="For Sale", condition="Good", contact_email="ph@example.com", contact_phone="555-555-0101", moderation_status="approved", is_sold=True)
+        photo = ListingImage.objects.create(listing=listing, image=self.big_photo())
+        path = photo.image.path
+        self.assertTrue(os.path.exists(path))
+        Listing.objects.filter(pk=listing.pk).update(sold_at=timezone.now() - DONE_KEEP_FOR - timedelta(days=1))
+        self.assertEqual(Listing.purge_done(), 1)
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(ListingImage.objects.filter(pk=photo.pk).exists())
+        self.assertFalse(Listing.objects.filter(pk=listing.pk).exists())
+
+    def test_lost_found_new_photo_is_shrunk(self):
+        from .views import shrink_new_photos
+        item = LostFound(kind="Lost", item="Hat", description="Red")
+        item.image_1 = self.big_photo("hat.png")
+        shrink_new_photos(item)
+        self.assertTrue(item.image_1.name.endswith(".jpg"))
+        self.assertFalse(item.image_2)

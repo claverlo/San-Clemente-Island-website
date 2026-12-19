@@ -183,7 +183,7 @@ class ListingForm(BootstrapMixin, forms.ModelForm):
         labels = {
             "contact_email": "Contact email",
             "contact_phone": "Contact phone number",
-            "is_sold": "Mark as sold / taken / closed (it stays up for 6 months with a stamp, then is removed)",
+            "is_sold": "Mark as sold / taken / closed (it stays up for 3 months with a stamp, then is removed)",
         }
         help_texts = {
             "contact_email": "Buyers will see this email on the listing.",

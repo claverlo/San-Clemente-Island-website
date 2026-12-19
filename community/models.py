@@ -96,7 +96,7 @@ LOST_FOUND_ALERT = "Lost & Found"
 def alert_choices():
     return Listing.CATEGORIES + [(LOST_FOUND_ALERT, LOST_FOUND_ALERT)]
 
-DONE_KEEP_FOR = timedelta(days=183)  # sold / taken / found posts stay up about 6 months, then come down
+DONE_KEEP_FOR = timedelta(days=92)  # sold / taken / found posts stay up about 3 months, then come down
 
 
 class ActiveListingManager(models.Manager):
@@ -165,8 +165,17 @@ class Listing(models.Model):
         return self.sold_at + DONE_KEEP_FOR if self.sold_at else None
     @classmethod
     def purge_done(cls):
-        """Take down posts marked sold / taken / closed more than 6 months ago."""
-        return cls.objects.filter(is_sold=True, sold_at__lt=timezone.now() - DONE_KEEP_FOR).update(deleted_at=timezone.now())
+        """Take down posts marked sold / taken / closed more than 3 months ago, and delete their photos."""
+        old = list(cls.objects.filter(is_sold=True, sold_at__lt=timezone.now() - DONE_KEEP_FOR))
+        for listing in old:
+            for photo in listing.images.all():
+                photo.image.delete(save=False)
+                photo.delete()
+            if listing.image:
+                listing.image.delete(save=False)
+            listing.deleted_at = timezone.now()
+            listing.save(update_fields=["image", "deleted_at"])
+        return len(old)
     @property
     def primary_image_url(self):
         first = self.images.first()
@@ -257,7 +266,7 @@ class LostFound(models.Model):
         return self.resolved_at + DONE_KEEP_FOR if self.resolved_at else None
     @classmethod
     def purge_done(cls):
-        """Delete reports marked found / returned more than 6 months ago, photos included."""
+        """Delete reports marked found / returned more than 3 months ago, photos included."""
         old = list(cls.objects.filter(resolved=True, resolved_at__lt=timezone.now() - DONE_KEEP_FOR))
         for item in old:
             for photo in (item.image_1, item.image_2):
