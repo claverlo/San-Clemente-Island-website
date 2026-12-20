@@ -1,12 +1,12 @@
 # SCI List: San Clemente Island Community Platform
 
-A community website for the roughly 300 people living and working on San Clemente Island, California. Residents use it to buy and sell, report lost and found items, keep up with events and announcements, ask each other questions in a live chat, and find emergency contacts in one place.
+A community website for the roughly 300 people living and working on San Clemente Island, California. Residents use it to buy and sell, give things away, offer volunteer help to neighbors, report lost and found items, keep up with events and announcements, ask each other questions in a live chat, and find emergency contacts in one place.
 
 **Live site:** https://www.sciconnect.net
 
 ## Features
 
-- **Marketplace.** Members post items with photos. Posts marked sold, taken or found get a stamp and are removed automatically after three months.
+- **Marketplace.** Members post items with photos in four categories: **For Sale**, **Free Stuff**, **Community Posts**, and **Volunteer Service**. Volunteer Service lets residents offer free help to each other, such as helping a neighbor move, with no price required. Posts marked sold, taken or found get a stamp and are removed automatically after three months.
 - **Lost & Found.** Reports with photos, cleared automatically after three months.
 - **Island Chat.** A live group chat with photo sharing. Members can edit and delete their own messages and report others. An AI search answers questions such as "store hours today" from past messages.
 - **Events and announcements,** plus an **emergency contacts** page.
