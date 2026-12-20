@@ -216,7 +216,7 @@ def home(request):
         "categories": Listing.CATEGORIES,
     })
 
-# Visitors who aren't signed up can look at everything (marketplace, lost & found, chat),
+# Visitors who aren't signed up can look at the marketplace and lost & found (not the chat),
 # but only members can post, message, or see sellers' contact details.
 def marketplace(request):
     Listing.purge_done()
@@ -515,7 +515,7 @@ def visible_chat_messages(user):
         return messages_qs
     if user.is_authenticated:
         return messages_qs.filter(Q(moderation_status="approved") | Q(user=user))
-    return messages_qs.filter(moderation_status="approved")  # visitors can read, not post
+    return messages_qs.none()  # Island Chat is members only
 
 @xframe_options_sameorigin
 def chat(request):

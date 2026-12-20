@@ -404,12 +404,11 @@ class ChatTests(TestCase):
         for user in (self.user, self.other):
             Profile.objects.create(user=user, phone="", email_verified=True)
 
-    def test_visitors_can_read_but_not_post(self):
+    def test_visitors_cannot_read_or_post(self):
         ChatMessage.objects.create(user=self.other, body="Hello island")
         response = self.client.get(reverse("chat"))
-        self.assertContains(response, "Hello island")
-        self.assertContains(response, "to post in the chat")
-        self.assertIn("Hello island", self.client.get(reverse("chat_updates")).json()["html"])
+        self.assertNotContains(response, "Hello island")
+        self.assertContains(response, "members only")
         self.client.post(reverse("chat"), {"body": "sneaky"})
         self.assertFalse(ChatMessage.objects.filter(body="sneaky").exists())
 
