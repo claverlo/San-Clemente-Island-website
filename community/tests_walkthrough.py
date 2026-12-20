@@ -210,3 +210,15 @@ class FullWalkthroughTests(TestCase):
         self.assertFalse(ChatMessage.objects.filter(pk=msg.pk).exists())
         c.post(reverse("delete_account"), {"password": "NewStrong456!"})
         self.assertFalse(User.objects.filter(pk=kai.pk).exists())
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                   REPORT_ADMIN_EMAIL="first@example.com, second@example.com")
+class OwnerEmailTests(TestCase):
+    def test_owner_emails_go_to_every_address(self):
+        from .alerts import alert_admins, email_owner
+        self.assertTrue(alert_admins("test-key", "Problem", "Something broke"))
+        self.assertTrue(email_owner("All good", "Weekly report"))
+        for message in mail.outbox:
+            self.assertEqual(message.to, ["first@example.com", "second@example.com"])
+        self.assertEqual(len(mail.outbox), 2)

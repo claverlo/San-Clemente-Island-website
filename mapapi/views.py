@@ -1,3 +1,4 @@
+from community.alerts import admin_emails
 import uuid
 
 from django import forms
@@ -52,7 +53,7 @@ def notify_admin_of_photo_report(request, spot, reporter):
         f"{reporter_label} reported a photo at \"{spot.name}\" as inappropriate.\n\n"
         f"Review it here: {admin_url}",
         None,
-        [settings.REPORT_ADMIN_EMAIL],
+        admin_emails(),
         fail_silently=True,
     )
 

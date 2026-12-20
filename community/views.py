@@ -1,3 +1,4 @@
+from community.alerts import admin_emails
 import time
 from django.contrib import messages
 from django.contrib.auth.models import User
@@ -196,7 +197,7 @@ def notify_admin_of_report(request, item_label, reporter, reason):
         f"Reason given: {reason or 'No reason given.'}\n\n"
         f"Review it here: {admin_url}",
         None,
-        [settings.REPORT_ADMIN_EMAIL],
+        admin_emails(),
         fail_silently=True,
     )
 
@@ -774,7 +775,7 @@ def contact_admin(request):
             f"SCI List contact message from {contact_message.name}",
             f"{contact_message.message}\n\nReply to: {contact_message.email}",
             None,
-            [settings.REPORT_ADMIN_EMAIL],
+            admin_emails(),
             fail_silently=True,
         )
         messages.success(request, "Your message was sent. An admin will get back to you soon.")

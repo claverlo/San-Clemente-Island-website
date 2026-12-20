@@ -1,3 +1,4 @@
+from community.alerts import admin_emails
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.core.mail import send_mail
@@ -16,7 +17,7 @@ def notify_admin_of_staff_login(sender, request, user, **kwargs):
         f"{user.username} logged in at {timezone.now():%Y-%m-%d %H:%M %Z} from {ip}.\n\n"
         "If this wasn't you, change your password immediately.",
         None,
-        [settings.REPORT_ADMIN_EMAIL],
+        admin_emails(),
         fail_silently=True,
     )
 

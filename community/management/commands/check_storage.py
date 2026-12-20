@@ -69,11 +69,12 @@ class Command(BaseCommand):
             return
         for admin in admins:
             Notification.objects.create(user=admin, icon="bi-hdd-fill", text=text, url="/admin/", key=key)
-        to = getattr(settings, "REPORT_ADMIN_EMAIL", "")
+        from community.alerts import admin_emails
+        to = admin_emails()
         if to:
             try:
                 send_mail("SCI List: website storage is almost full", text + "\n\nReply to Claude to clean up or upgrade.",
-                          settings.DEFAULT_FROM_EMAIL, [to], fail_silently=False)
+                          settings.DEFAULT_FROM_EMAIL, to, fail_silently=False)
             except Exception as exc:  # the bell still went out
                 self.stderr.write(f"Email failed: {exc}")
         self.stdout.write(f"Warned {admins.count()} admin(s).")
