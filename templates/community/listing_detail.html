@@ -67,7 +67,7 @@
 			{% endif %}
 
 			{% if listing.category != 'Community Post' and listing.category != 'Volunteer Service' %}
-				<div class="detail-price">${{ listing.price }}</div>
+				<div class="detail-price">{% if listing.category == 'Free' %}FREE{% else %}${{ listing.price }}{% endif %}</div>
 			{% endif %}
 
 			<div class="meta">

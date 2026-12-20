@@ -211,6 +211,7 @@ class ListingForm(BootstrapMixin, forms.ModelForm):
         # Community Post does not require contact email or price.
         self.fields["price"].required = False
         self.fields["contact_email"].required = False
+        self.fields["description"].required = False  # up to the poster; no asterisk
         related_count = self.instance.images.count() if self.instance.pk else 0
         self.existing_photo_count = related_count or (1 if self.instance.pk and self.instance.image else 0)
         self.fields["photos"].widget.attrs.update({"accept": "image/*", "data-max-files": 4, "data-existing-count": self.existing_photo_count})
@@ -218,7 +219,7 @@ class ListingForm(BootstrapMixin, forms.ModelForm):
         self.fields["category"].widget.attrs.update({"data-listing-category": ""})
         self.fields["price"].widget.attrs.update({"data-listing-price": ""})
         self.fields["contact_email"].widget.attrs.update({"data-listing-email": ""})
-        self.fields["price"].help_text = "Not required for Community Post or Volunteer Service."
+        self.fields["price"].help_text = "Not needed for Free, Community Post or Volunteer Service."
         self.fields["contact_email"].help_text = "Optional for Community Post."
         if self.instance.pk and self.instance.contact_phone:
             try:
@@ -248,14 +249,14 @@ class ListingForm(BootstrapMixin, forms.ModelForm):
         # Condition is intentionally hidden from the form; keep existing on edit, default on create.
         cleaned_data["condition"] = self.instance.condition if self.instance.pk else "Good"
 
-        if category in {"Community Post", "Volunteer Service"}:
-            cleaned_data["price"] = Decimal("0.00")
+        if category in {"Community Post", "Volunteer Service", "Free"}:
+            cleaned_data["price"] = Decimal("0.00")  # Free means free: no price to type
 
         if category == "Community Post":
             return cleaned_data
 
-        if category not in {"Community Post", "Volunteer Service"} and price in (None, ""):
-            self.add_error("price", "Price is required unless category is Community Post or Volunteer Service.")
+        if category not in {"Community Post", "Volunteer Service", "Free"} and price in (None, ""):
+            self.add_error("price", "Please add a price.")
         if not email:
             self.add_error("contact_email", "Contact email is required unless category is Community Post.")
 

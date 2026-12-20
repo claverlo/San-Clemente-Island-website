@@ -138,7 +138,7 @@ const listingEmail = document.querySelector('#id_contact_email[data-listing-emai
 if (listingCategory && listingPrice && listingEmail) {
   const priceRow = listingPrice.closest('p');
   const emailRow = listingEmail.closest('p');
-  const noPriceCategories = ['Community Post', 'Volunteer Service'];
+  const noPriceCategories = ['Free', 'Community Post', 'Volunteer Service'];
 
   const toggleCommunityPostFields = () => {
     const isCommunityPost = listingCategory.value === 'Community Post';
