@@ -32,6 +32,7 @@ CONTACTS = [
     ("Command Duty Officer", "(619) 571-9512", "Command Duty Officer (CDO)"),
     ("Security", "(619) 572-6930", "Security desk and non-emergency response"),
     ("Air Terminal", "(619) 524-9182", "Flight and passenger information"),
+    ("Federal Fire Department", "(619) 988-0157", "Fed Fire: fire and medical emergencies"),
 ]
 
 
