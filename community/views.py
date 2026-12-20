@@ -310,6 +310,33 @@ FLIGHTS_PREVIEW_URL = FLIGHTS_URL + "&hideSidebar"
 
 def flights(request): return render(request, "community/flights.html", {"flights_url": FLIGHTS_URL})
 
+
+@login_required
+def va_helper(request):
+    from . import va_helper as helper
+    return render(request, "community/va_helper.html", {"languages": helper.LANGUAGES, "enabled": helper.is_enabled()})
+
+
+@login_required
+def va_helper_explain(request):
+    from . import va_helper as helper
+    if request.method != "POST":
+        return JsonResponse({"error": "Use the form on the VA Helper page."}, status=405)
+    if not helper.is_enabled():
+        return JsonResponse({"error": "The VA Helper isn't turned on yet."}, status=503)
+    if not limits.allow("va-helper", request.user.pk):
+        return JsonResponse({"error": "You've reached the limit for this hour. Please try again later."}, status=429)
+    try:
+        content = helper.build_content(
+            request.FILES.getlist("files"),
+            request.POST.get("text", ""),
+            request.POST.get("question", ""),
+            request.POST.get("language", "en"),
+        )
+        return JsonResponse(helper.explain(content))
+    except helper.HelperError as e:
+        return JsonResponse({"error": str(e)}, status=e.status)
+
 @members_only
 def lost_found(request):
     LostFound.purge_done()
