@@ -89,8 +89,8 @@
 
 			{% if user.is_authenticated %}
 			<div class="seller-contact">
-				<a class="btn btn-gold" href="mailto:{{ listing.contact_email }}?subject=SCI List: {{ listing.title|urlencode }}"><i class="bi bi-envelope-fill"></i> Email contact</a>
-				<a class="btn btn-navy" href="tel:{{ listing.contact_phone }}"><i class="bi bi-telephone-fill"></i> {{ listing.contact_phone }}</a>
+				{% if listing.contact_email %}<a class="btn btn-gold" href="mailto:{{ listing.contact_email }}?subject=SCI List: {{ listing.title|urlencode }}"><i class="bi bi-envelope-fill"></i> Email contact</a>{% else %}<span class="btn btn-outline-secondary disabled" aria-disabled="true"><i class="bi bi-envelope-slash"></i> No email given</span>{% endif %}
+				{% if listing.contact_phone %}<a class="btn btn-navy" href="tel:{{ listing.contact_phone }}"><i class="bi bi-telephone-fill"></i> {{ listing.contact_phone }}</a>{% else %}<span class="btn btn-outline-secondary disabled" aria-disabled="true"><i class="bi bi-telephone-x"></i> No phone given</span>{% endif %}
 			</div>
 			{% else %}
 			<div class="seller-contact">
