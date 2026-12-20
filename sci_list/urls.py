@@ -19,6 +19,7 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password-reset/", community_views.password_reset_request, name="password_reset"),
     path("password-reset/code/", community_views.password_reset_code, name="password_reset_code"),
+    path("password-reset/new/", community_views.password_reset_new, name="password_reset_new"),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(
         template_name="registration/password_reset_done.html",
     ), name="password_reset_done"),

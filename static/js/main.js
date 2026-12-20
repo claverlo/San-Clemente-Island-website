@@ -77,10 +77,17 @@ if (photoInput && photoPreview && photoCount && typeof DataTransfer !== 'undefin
     photoCount.textContent = `${existingCount + selectedPhotos.files.length} of 4 photos`;
   };
 
-  photoInput.addEventListener('change', () => {
-    const incoming = Array.from(photoInput.files);
+  photoInput.setAttribute('data-own-shrink', '');
+  photoInput.addEventListener('change', async () => {
     const available = 4 - existingCount - selectedPhotos.files.length;
-    incoming.slice(0, Math.max(available, 0)).forEach((file) => {
+    let incoming = Array.from(photoInput.files).slice(0, Math.max(available, 0));
+    if (window.SCIPhotos) {
+      // Shrink big phone photos before they're added (see photo-shrink.js).
+      const job = Promise.all(incoming.map(window.SCIPhotos.shrink));
+      window.SCIPhotos.track(photoInput.form, job);
+      incoming = await job;
+    }
+    incoming.forEach((file) => {
       const duplicate = Array.from(selectedPhotos.files).some((item) => item.name === file.name && item.size === file.size);
       if (!duplicate) selectedPhotos.items.add(file);
     });

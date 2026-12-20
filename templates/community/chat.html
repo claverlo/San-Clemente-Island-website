@@ -35,8 +35,7 @@
 	</div>
 	{% if chat_messages %}<p class="chat-count">{{ chat_messages|length }} related message{{ chat_messages|length|pluralize }}, newest first</p>{% endif %}
 	{% else %}
-	{% if not user.is_authenticated %}<p class="chat-empty"><i class="bi bi-lock"></i> The Island Chat is for members only.<br><a href="{% url 'login' %}?next=/%3Fchat%3D1" target="_top">Log in</a> or <a href="{% url 'register' %}" target="_top">sign up</a> to read it.</p>
-	{% elif not chat_messages %}<p class="chat-empty">No messages yet. Be the first to say hi!</p>{% endif %}
+	{% if not chat_messages %}<p class="chat-empty">No messages yet. Be the first to say hi!</p>{% endif %}
 	{% endif %}
 	{% for message in chat_messages %}{% include 'community/_chat_message.html' %}{% endfor %}
 	<div id="chat-bottom"></div>
@@ -57,12 +56,12 @@
 	</div>
 </form>
 {% else %}
-<div class="chat-compose signed-out"><a href="{% url 'login' %}?next=/%3Fchat%3D1" target="_top">Log in</a> to post in the chat.</div>
+<div class="chat-compose signed-out"><a href="{% url 'login' %}?next=/%3Fchat%3D1" target="_top">Log in</a> or <a href="{% url 'register' %}" target="_top">sign up</a> to post in the chat.</div>
 {% endif %}
 
 <div class="chat-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Enlarged photo">
 	<button type="button" class="chat-close" aria-label="Close photo"><i class="bi bi-x-lg"></i></button>
 	<img alt="">
 </div>
-<script src="{% static 'js/chat.js' %}?v=20261102-1"></script>
+<script src="{% static 'js/photo-shrink.js' %}?v=20261220-1"></script><script src="{% static 'js/chat.js' %}?v=20261102-1"></script>
 </body></html>

@@ -80,7 +80,9 @@
 						</div>
 						<p>{{ item.description }}</p>
 						<small><i class="bi bi-geo-alt"></i> {{ item.location }} &nbsp; <i class="bi bi-clock-history"></i> Reported {{ item.created_at|date:'M j, Y' }}</small>
-						{% if item.contact_name or item.contact_phone or item.contact_email %}
+						{% if not user.is_authenticated %}
+						<p class="lost-contact"><i class="bi bi-lock"></i> <a href="{% url 'login' %}?next={% url 'lost_found' %}">Log in</a> to see who to contact.</p>
+						{% elif item.contact_name or item.contact_phone or item.contact_email %}
 						<p class="lost-contact"><i class="bi bi-person-lines-fill"></i> Point of contact: {{ item.contact_name }}{% if item.contact_method == 'email' %} (Email){% else %} (Phone){% endif %}{% if item.contact_method == 'email' and item.contact_email %} · <a href="mailto:{{ item.contact_email }}">{{ item.contact_email }}</a>{% elif item.contact_phone %} · <a href="tel:{{ item.contact_phone }}">{{ item.contact_phone }}</a>{% endif %}</p>
 						{% endif %}
 						{% if item.image_1 or item.image_2 %}
@@ -130,7 +132,9 @@
 						</div>
 						<p>{{ item.description }}</p>
 						<small><i class="bi bi-geo-alt"></i> {{ item.location }} &nbsp; <i class="bi bi-clock-history"></i> Reported {{ item.created_at|date:'M j, Y' }}</small>
-						{% if item.contact_name or item.contact_phone or item.contact_email %}
+						{% if not user.is_authenticated %}
+						<p class="lost-contact"><i class="bi bi-lock"></i> <a href="{% url 'login' %}?next={% url 'lost_found' %}">Log in</a> to see who to contact.</p>
+						{% elif item.contact_name or item.contact_phone or item.contact_email %}
 						<p class="lost-contact"><i class="bi bi-person-lines-fill"></i> Point of contact: {{ item.contact_name }}{% if item.contact_method == 'email' %} (Email){% else %} (Phone){% endif %}{% if item.contact_method == 'email' and item.contact_email %} · <a href="mailto:{{ item.contact_email }}">{{ item.contact_email }}</a>{% elif item.contact_phone %} · <a href="tel:{{ item.contact_phone }}">{{ item.contact_phone }}</a>{% endif %}</p>
 						{% endif %}
 						{% if item.image_1 or item.image_2 %}

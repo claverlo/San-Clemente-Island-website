@@ -87,10 +87,17 @@
 				</div>
 			</div>
 
+			{% if user.is_authenticated %}
 			<div class="seller-contact">
 				<a class="btn btn-gold" href="mailto:{{ listing.contact_email }}?subject=SCI List: {{ listing.title|urlencode }}"><i class="bi bi-envelope-fill"></i> Email contact</a>
 				<a class="btn btn-navy" href="tel:{{ listing.contact_phone }}"><i class="bi bi-telephone-fill"></i> {{ listing.contact_phone }}</a>
 			</div>
+			{% else %}
+			<div class="seller-contact">
+				<a class="btn btn-gold" href="{% url 'login' %}?next={{ request.path|urlencode }}"><i class="bi bi-box-arrow-in-right"></i> Log in to contact</a>
+				<a class="btn btn-navy" href="{% url 'register' %}"><i class="bi bi-person-plus"></i> Sign up</a>
+			</div>
+			{% endif %}
 			{% if listing.moderation_status == 'pending' %}
 			<div class="alert alert-warning mt-2" role="note">This post was reported by a community member and is awaiting admin review.</div>
 			{% elif user != listing.seller and not user.is_staff and not user.is_superuser %}

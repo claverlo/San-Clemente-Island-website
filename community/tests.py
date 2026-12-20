@@ -20,14 +20,17 @@ class CommunityTests(TestCase):
     def test_public_pages(self):
         for name in ["home", "events", "announcements", "emergency"]: self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
-    def test_posts_are_members_only(self):
-        for url in [reverse("marketplace"), reverse("lost_found"), self.listing.get_absolute_url()]:
-            response = self.client.get(url)
-            self.assertEqual(response.status_code, 302)
-            self.assertTrue(response["Location"].startswith(reverse("login")))
-        self.client.login(username="sailor", password="testpass123")
+    def test_visitors_can_view_posts_but_not_contact_details(self):
         for url in [reverse("marketplace"), reverse("lost_found"), self.listing.get_absolute_url()]:
             self.assertEqual(self.client.get(url).status_code, 200)
+        detail = self.client.get(self.listing.get_absolute_url())
+        self.assertContains(detail, "Bike")
+        self.assertNotContains(detail, "seller@example.com")
+        self.assertContains(detail, "Log in to contact")
+        response = self.client.get(reverse("listing_create"))
+        self.assertTrue(response["Location"].startswith(reverse("login")))
+        self.client.login(username="sailor", password="testpass123")
+        self.assertContains(self.client.get(self.listing.get_absolute_url()), "seller@example.com")
 
     def test_homepage_uses_community_post_label(self):
         response = self.client.get(reverse("home"))
@@ -401,16 +404,12 @@ class ChatTests(TestCase):
         for user in (self.user, self.other):
             Profile.objects.create(user=user, phone="", email_verified=True)
 
-    def test_visitors_cannot_read_or_post(self):
+    def test_visitors_can_read_but_not_post(self):
         ChatMessage.objects.create(user=self.other, body="Hello island")
         response = self.client.get(reverse("chat"))
-        self.assertNotContains(response, "Hello island")
-        self.assertContains(response, "members only")
-        self.assertNotIn("Hello island", self.client.get(reverse("chat_updates")).json()["html"])
-        self.assertNotContains(self.client.get(reverse("chat"), {"q": "hello"}), "Hello island")
-        self.client.login(username="sailor", password="testpass123")
-        self.assertContains(self.client.get(reverse("chat")), "Hello island")
-        self.client.logout()
+        self.assertContains(response, "Hello island")
+        self.assertContains(response, "to post in the chat")
+        self.assertIn("Hello island", self.client.get(reverse("chat_updates")).json()["html"])
         self.client.post(reverse("chat"), {"body": "sneaky"})
         self.assertFalse(ChatMessage.objects.filter(body="sneaky").exists())
 
@@ -778,7 +777,9 @@ class OneTimeCodeAndLoginSafetyTests(TestCase):
         response = self.client.post(reverse("password_reset"), {"email": "LEE@example.com"})
         self.assertRedirects(response, reverse("password_reset_code"))
         code = code_from(mail.outbox[-1])
-        response = self.client.post(reverse("password_reset_code"), {"code": code, "new_password1": "BrandNew456!", "new_password2": "BrandNew456!"})
+        response = self.client.post(reverse("password_reset_code"), {"code": code})
+        self.assertRedirects(response, reverse("password_reset_new"))
+        response = self.client.post(reverse("password_reset_new"), {"new_password1": "BrandNew456!", "new_password2": "BrandNew456!"})
         self.assertRedirects(response, reverse("dashboard"))
         profile = Profile.objects.get(user=user)
         self.assertFalse(profile.login_locked)
@@ -792,8 +793,11 @@ class OneTimeCodeAndLoginSafetyTests(TestCase):
         self.client.post(reverse("password_reset"), {"email": "lee@example.com"})
         code = code_from(mail.outbox[-1])
         wrong = "000000" if code != "000000" else "111111"
-        response = self.client.post(reverse("password_reset_code"), {"code": wrong, "new_password1": "BrandNew456!", "new_password2": "BrandNew456!"})
+        response = self.client.post(reverse("password_reset_code"), {"code": wrong})
         self.assertContains(response, "right or has expired")
+        # Without a good code, the new-password page sends you back.
+        response = self.client.post(reverse("password_reset_new"), {"new_password1": "BrandNew456!", "new_password2": "BrandNew456!"})
+        self.assertRedirects(response, reverse("password_reset_code"))
         user.refresh_from_db()
         self.assertTrue(user.check_password("RightPass123!"))
 

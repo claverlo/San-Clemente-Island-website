@@ -18,6 +18,11 @@ def normalize_phone(value):
         raise forms.ValidationError("Enter a 10-digit phone number, such as 555-555-0123.")
     return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}"
 
+# Phone cameras make big files. The browser shrinks photos before upload (photo-shrink.js),
+# and the server shrinks them again, so this only stops truly huge files.
+MAX_PHOTO_MB = 25
+
+
 class MultipleFileInput(forms.ClearableFileInput):
     allow_multiple_selected = True
 
@@ -30,8 +35,8 @@ class MultipleImageField(forms.ImageField):
         if len(cleaned) > 4:
             raise forms.ValidationError("You can upload no more than 4 photos per listing.")
         for image in cleaned:
-            if image.size > 5 * 1024 * 1024:
-                raise forms.ValidationError("Each photo must be 5 MB or smaller.")
+            if image.size > MAX_PHOTO_MB * 1024 * 1024:
+                raise forms.ValidationError(f"Each photo must be {MAX_PHOTO_MB} MB or smaller.")
         return cleaned
 
 class BootstrapMixin:
@@ -119,7 +124,17 @@ class ResetRequestForm(BootstrapMixin, forms.Form):
 
 
 class ResetCodeForm(BootstrapMixin, forms.Form):
+    """Step 1 of a reset: just the emailed code. The new password comes on the next page."""
     code = CodeField()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.apply_styles()
+        self.fields["code"].widget.attrs["class"] = "form-control code-input"
+
+
+class NewPasswordForm(BootstrapMixin, forms.Form):
+    """Step 2 of a reset, shown only after the code was accepted."""
     new_password1 = forms.CharField(label="New password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
     new_password2 = forms.CharField(label="New password again", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
 
@@ -127,7 +142,6 @@ class ResetCodeForm(BootstrapMixin, forms.Form):
         self.user = user
         super().__init__(*args, **kwargs)
         self.apply_styles()
-        self.fields["code"].widget.attrs["class"] = "form-control code-input"
 
     def clean(self):
         cleaned = super().clean()
@@ -408,8 +422,8 @@ class ChatMessageForm(BootstrapMixin, forms.ModelForm):
 
     def clean_image(self):
         image = self.cleaned_data.get("image")
-        if image and image.size > 10 * 1024 * 1024:
-            raise forms.ValidationError("Photos must be 10 MB or smaller.")
+        if image and image.size > MAX_PHOTO_MB * 1024 * 1024:
+            raise forms.ValidationError(f"Photos must be {MAX_PHOTO_MB} MB or smaller.")
         return image
 
     def clean(self):

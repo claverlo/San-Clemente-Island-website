@@ -1,4 +1,6 @@
+import time
 from django.contrib import messages
+from django.contrib.auth.models import User
 from datetime import timedelta
 
 from django.contrib.auth import login, logout, views as auth_views
@@ -17,7 +19,7 @@ from .chat import ai_answer, matching_messages, shrink_photo, shrink_upload, wit
 from .backends import find_accounts
 from .codes import check_code, seconds_until_resend, send_code, wait_text
 from .holidays import month_highlights
-from .forms import AlertSettingsForm, ChatMessageForm, DeleteAccountForm, ContactMessageForm, ListingForm, LostFoundForm, ProfileForm, RegistrationForm, ResetCodeForm, ResetRequestForm, VerifyCodeForm
+from .forms import AlertSettingsForm, ChatMessageForm, DeleteAccountForm, ContactMessageForm, ListingForm, LostFoundForm, NewPasswordForm, ProfileForm, RegistrationForm, ResetCodeForm, ResetRequestForm, VerifyCodeForm
 from .models import Announcement, ChatMessage, ContactMessage, ContentReport, EmailCode, Event, Listing, ListingImage, LostFound, Profile, ReferralPromo, LOST_FOUND_ALERT
 from .notifications import notify_subscribers
 from .moderation import moderate_text_fields, moderate_uploaded_images
@@ -96,6 +98,8 @@ def verify_code(request):
 
 
 RESET_SESSION_KEY = "reset_email"
+RESET_VERIFIED_KEY = "reset_verified"
+RESET_VERIFIED_SECONDS = 15 * 60
 
 
 def password_reset_request(request):
@@ -134,22 +138,39 @@ def password_reset_code(request):
         else:
             messages.success(request, "A new code is on its way.")
         return redirect("password_reset_code")
-    form = ResetCodeForm(user, request.POST if request.method == "POST" else None)
+    form = ResetCodeForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         if user and check_code(user, EmailCode.RESET, form.cleaned_data["code"]):
-            user.set_password(form.cleaned_data["new_password1"])
-            user.save()
-            profile, _ = Profile.objects.get_or_create(user=user)
-            profile.failed_logins = 0
-            profile.login_locked = False
-            profile.email_verified = True  # they just proved they can read this inbox
-            profile.save(update_fields=["failed_logins", "login_locked", "email_verified"])
-            request.session.pop(RESET_SESSION_KEY, None)
-            login(request, user, backend="community.backends.EmailOrUsernameBackend")
-            messages.success(request, "Your password was changed and you're signed in.")
-            return redirect("dashboard")
+            # Code is good. Remember that for a short while, then ask for the new password.
+            request.session[RESET_VERIFIED_KEY] = {"user": user.pk, "until": time.time() + RESET_VERIFIED_SECONDS}
+            return redirect("password_reset_new")
         form.add_error("code", "That code isn't right or has expired. Check the newest email, or send a new code.")
     return render(request, "registration/password_reset_code.html", {"form": form, "email": email})
+
+
+def password_reset_new(request):
+    """Step 2 of a reset: only reachable right after a correct code."""
+    verified = request.session.get(RESET_VERIFIED_KEY) or {}
+    user = User.objects.filter(pk=verified.get("user"), is_active=True).first()
+    if not user or verified.get("until", 0) < time.time():
+        request.session.pop(RESET_VERIFIED_KEY, None)
+        messages.error(request, "Please enter your code first. If it's been more than 15 minutes, ask for a new one.")
+        return redirect("password_reset_code" if request.session.get(RESET_SESSION_KEY) else "password_reset")
+    form = NewPasswordForm(user, request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        user.set_password(form.cleaned_data["new_password1"])
+        user.save()
+        profile, _ = Profile.objects.get_or_create(user=user)
+        profile.failed_logins = 0
+        profile.login_locked = False
+        profile.email_verified = True  # they just proved they can read this inbox
+        profile.save(update_fields=["failed_logins", "login_locked", "email_verified"])
+        request.session.pop(RESET_SESSION_KEY, None)
+        request.session.pop(RESET_VERIFIED_KEY, None)
+        login(request, user, backend="community.backends.EmailOrUsernameBackend")
+        messages.success(request, "Your password was changed and you're signed in.")
+        return redirect("dashboard")
+    return render(request, "registration/password_reset_new.html", {"form": form})
 
 def needs_verified_email(request):
     """Return a redirect for signed-in members who haven't verified their email yet, else None."""
@@ -195,20 +216,8 @@ def home(request):
         "categories": Listing.CATEGORIES,
     })
 
-def members_only(view):
-    """Posts and the chat are for signed-up members only: send visitors to log in (or sign up) first."""
-    from functools import wraps
-    from django.contrib.auth.views import redirect_to_login
-
-    @wraps(view)
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            messages.info(request, "Please log in or sign up to see posts. They're for island members only.")
-            return redirect_to_login(request.get_full_path())
-        return view(request, *args, **kwargs)
-    return wrapper
-
-@members_only
+# Visitors who aren't signed up can look at everything (marketplace, lost & found, chat),
+# but only members can post, message, or see sellers' contact details.
 def marketplace(request):
     Listing.purge_done()
     listings = Listing.objects.filter(moderation_status__in=["approved", "pending"])
@@ -229,7 +238,6 @@ def marketplace(request):
 
     return render(request, "community/marketplace.html", {"listings": listings, "grouped": grouped, "categories": Listing.CATEGORIES, "conditions": Listing.CONDITIONS, "query": query, "selected_category": category, "selected_condition": condition})
 
-@members_only
 def listing_detail(request, pk):
     if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
         listing = get_object_or_404(Listing.all_objects, pk=pk)
@@ -310,7 +318,6 @@ FLIGHTS_PREVIEW_URL = FLIGHTS_URL + "&hideSidebar"
 
 def flights(request): return render(request, "community/flights.html", {"flights_url": FLIGHTS_URL})
 
-@members_only
 def lost_found(request):
     LostFound.purge_done()
     form = LostFoundForm(request.POST or None, request.FILES or None)
@@ -508,7 +515,7 @@ def visible_chat_messages(user):
         return messages_qs
     if user.is_authenticated:
         return messages_qs.filter(Q(moderation_status="approved") | Q(user=user))
-    return messages_qs.none()  # members only
+    return messages_qs.filter(moderation_status="approved")  # visitors can read, not post
 
 @xframe_options_sameorigin
 def chat(request):
