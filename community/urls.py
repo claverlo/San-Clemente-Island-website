@@ -9,7 +9,7 @@ urlpatterns = [
     path("listings/<int:pk>/done/", views.listing_mark_done, name="listing_mark_done"),
     path("lost-found/<int:pk>/done/", views.lost_found_mark_done, name="lost_found_mark_done"),
     path("events/", views.events, name="events"), path("announcements/", views.announcements, name="announcements"),
-    path("lost-found/", views.lost_found, name="lost_found"), path("emergency/", views.emergency, name="emergency"), path("flights/", views.flights, name="flights"), path("va-helper/", views.va_helper, name="va_helper"), path("va-helper/explain/", views.va_helper_explain, name="va_helper_explain"),
+    path("lost-found/", views.lost_found, name="lost_found"), path("emergency/", views.emergency, name="emergency"), path("flights/", views.flights, name="flights"),
     path("lost-found/<int:pk>/edit/", views.lost_found_edit, name="lost_found_edit"),
     path("lost-found/<int:pk>/delete/", views.lost_found_delete, name="lost_found_delete"),
     path("lost-found/<int:pk>/report/", views.report_lost_found, name="report_lost_found"),

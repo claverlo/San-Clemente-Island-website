@@ -40,9 +40,6 @@ TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_IMAGE_MODERATION_MODEL = os.environ.get("OPENAI_IMAGE_MODERATION_MODEL", "gpt-4o-mini")
 OPENAI_CHAT_SEARCH_MODEL = os.environ.get("OPENAI_CHAT_SEARCH_MODEL", "gpt-4o-mini")
-# VA Helper (explains VA letters with Claude). The page shows "not turned on yet" when the key is unset.
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-VA_HELPER_MODEL = os.environ.get("VA_HELPER_MODEL", "claude-opus-5-5")
 REPORT_ADMIN_EMAIL = os.environ.get("REPORT_ADMIN_EMAIL", DEFAULT_FROM_EMAIL)
 
 # Storage alert (manage.py check_storage, run daily): warn admins when the hosting account is this full.

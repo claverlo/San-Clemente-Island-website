@@ -18,7 +18,6 @@ LIMITS = {
     "signup": (5, timedelta(hours=1)),
     "contact": (5, timedelta(hours=1)),
     "ai-search": (20, timedelta(hours=1)),
-    "va-helper": (10, timedelta(hours=1)),          # each explanation costs a few cents
     "map-photo": (20, timedelta(hours=1)),
     "reset-request": (10, timedelta(hours=1)),
 }

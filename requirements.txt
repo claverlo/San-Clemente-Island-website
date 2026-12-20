@@ -5,4 +5,3 @@ djangorestframework>=3.18.3
 sqlparse>=0.6.0
 webauthn>=2.2,<3
 pip-audit>=2.7
-anthropic>=2.23,<3
