@@ -174,6 +174,12 @@ def password_reset_new(request):
         return redirect("dashboard")
     return render(request, "registration/password_reset_new.html", {"form": form})
 
+def log_form_problem(where, request, form):
+    """Write why a post was refused to the server error log (field names and messages only, no personal data)."""
+    import logging
+    files = {name: f"{f.name} {f.size // 1024} KB {f.content_type}" for name, f in request.FILES.items()}
+    logging.getLogger("django.request").warning("Post refused on %s: %s | files: %s", where, form.errors.get_json_data(), files)
+
 def needs_verified_email(request):
     """Return a redirect for signed-in members who haven't verified their email yet, else None."""
     profile, _ = Profile.objects.get_or_create(user=request.user)
@@ -257,6 +263,8 @@ def listing_create(request):
     if request.method == "GET":
         initial = {"contact_email": request.user.email, "contact_phone": profile.phone}
     form = ListingForm(request.POST or None, request.FILES or None, initial=initial)
+    if request.method == "POST" and not form.is_valid():
+        log_form_problem("new listing", request, form)
     if request.method == "POST" and form.is_valid():
         listing = form.save(commit=False)
         listing.seller = request.user
@@ -349,6 +357,8 @@ def lost_found(request):
         show_post_form = True
         if not request.user.is_authenticated: messages.info(request, "Please log in to post an item."); return redirect("login")
         if blocked := needs_verified_email(request): return blocked
+        if not form.is_valid():
+            log_form_problem("lost & found", request, form)
         if form.is_valid():
             item = form.save(commit=False)
             item.user = request.user
