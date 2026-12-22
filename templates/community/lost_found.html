@@ -18,6 +18,7 @@
 </div>
 
 <div class="container section">
+	{% include 'community/_form_errors.html' with title="Your report was not posted yet." %}
 	<form method="get" class="row g-2 align-items-end mb-3" id="lostFoundFilterForm">
 		<div class="col-sm-6 col-md-4">
 			<label class="form-label" for="q">Search</label>
@@ -40,9 +41,6 @@
 	</form>
 
 	<div class="collapse mb-4{% if show_post_form %} show{% endif %}" id="postForm">
-		{% if form.errors %}
-		<div class="alert alert-danger" role="alert">Please fix the highlighted fields and try again.</div>
-		{% endif %}
 		<form method="post" enctype="multipart/form-data" class="form-panel narrow">
 			{% csrf_token %}
 			<div class="alert alert-info" role="note"><strong>Post respectfully.</strong> Reports are posted right away. Community members can report inappropriate content for admin review.</div>
