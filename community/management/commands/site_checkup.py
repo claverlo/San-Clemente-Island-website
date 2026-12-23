@@ -153,6 +153,16 @@ def check_https(base):
     return problems, days
 
 
+# Security holes we looked at and that can't reach this site. They stay quiet only while there is
+# no fix; as soon as a fixed version comes out, the check alerts again so it gets installed.
+REVIEWED_HOLES = {
+    # Pillow ImageMath divide/modulo crash. The site never uses ImageMath, and uploads only accept
+    # JPG/PNG/GIF/WebP (the attack needs a TIFF). Reviewed 2026-12-22.
+    "CVE-2026-137940": "pillow",
+    "GHSA-rr9w-vmjp-9cg9": "pillow",
+}
+
+
 def check_vulnerabilities():
     """Known security holes in installed packages, using pip-audit."""
     try:
@@ -169,6 +179,9 @@ def check_vulnerabilities():
     holes = []
     for dep in report.get("dependencies", []) if isinstance(report, dict) else report:
         for vuln in dep.get("vulns", []):
+            ids = {vuln.get("id")} | set(vuln.get("aliases") or [])
+            if not vuln.get("fix_versions") and any(REVIEWED_HOLES.get(i) == dep["name"].lower() for i in ids):
+                continue  # reviewed, can't reach this site, no fix to install yet
             fix = ", ".join(vuln.get("fix_versions") or []) or "no fix yet"
             holes.append(f"{dep['name']} {dep['version']} has security hole {vuln['id']} (fixed in {fix}).")
     if holes:

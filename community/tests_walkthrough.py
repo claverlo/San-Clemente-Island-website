@@ -222,3 +222,46 @@ class OwnerEmailTests(TestCase):
         for message in mail.outbox:
             self.assertEqual(message.to, ["first@example.com", "second@example.com"])
         self.assertEqual(len(mail.outbox), 2)
+
+
+@override_settings(OPENAI_API_KEY="", MEDIA_ROOT=tempfile.mkdtemp())
+class PhotoSafetyTests(TestCase):
+    def photo(self, fmt, name):
+        buf = io.BytesIO(); Image.new("RGB", (40, 40), "blue").save(buf, fmt)
+        return SimpleUploadedFile(name, buf.getvalue(), content_type="image/" + fmt.lower())
+
+    def setUp(self):
+        self.user = User.objects.create_user("p@example.com", "p@example.com", "PhotoPass123!!")
+        Profile.objects.create(user=self.user, email_verified=True)
+        self.client.force_login(self.user)
+
+    def test_odd_photo_types_are_refused_everywhere(self):
+        lf = {"kind": "Found", "item": "Hat", "description": "Red", "location": "Gym", "date": date.today().isoformat(),
+              "contact_name": "P", "contact_method": "email", "contact_email": "p@example.com"}
+        r = self.client.post(reverse("lost_found"), {**lf, "image_1": self.photo("TIFF", "hat.tif")})
+        self.assertContains(r, "Please use a JPG, PNG, GIF or WebP photo.")
+        self.client.post(reverse("listing_create"), {"title": "Tiff", "category": "Free", "location": "x", "description": "",
+                                                     "contact_email": "p@example.com", "photos": [self.photo("TIFF", "a.tif")]})
+        self.assertFalse(Listing.all_objects.filter(title="Tiff").exists())
+        self.client.post(reverse("chat"), {"body": "", "image": self.photo("TIFF", "c.tif")})
+        self.assertFalse(ChatMessage.objects.exists())
+        # Normal photos still work.
+        self.assertEqual(self.client.post(reverse("lost_found"), {**lf, "image_1": self.photo("PNG", "hat.png")}).status_code, 302)
+        self.client.post(reverse("chat"), {"body": "", "image": self.photo("JPEG", "c.jpg")})
+        self.assertTrue(ChatMessage.objects.exists())
+
+
+class SecurityScanTests(TestCase):
+    def scan(self, fix_versions):
+        from types import SimpleNamespace
+        from community.management.commands import site_checkup
+        report = {"dependencies": [{"name": "pillow", "version": "13.0.0", "vulns": [
+            {"id": "GHSA-rr9w-vmjp-9cg9", "aliases": ["CVE-2026-137940"], "fix_versions": fix_versions}]}]}
+        result = SimpleNamespace(stdout=__import__("json").dumps(report), stderr="")
+        with patch.object(site_checkup.subprocess, "run", return_value=result):
+            return site_checkup.check_vulnerabilities()
+
+    def test_reviewed_hole_is_quiet_until_a_fix_comes_out(self):
+        self.assertEqual(self.scan([])[0], [])
+        problems, _ = self.scan(["13.0.1"])
+        self.assertIn("fixed in 13.0.1", problems[0])

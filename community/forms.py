@@ -21,6 +21,16 @@ def normalize_phone(value):
 # Phone cameras make big files. The browser shrinks photos before upload (photo-shrink.js),
 # and the server shrinks them again, so this only stops truly huge files.
 MAX_PHOTO_MB = 25
+# Only everyday photo types. Odd formats (like TIFF) are where photo-library security holes usually hide.
+SAFE_PHOTO_FORMATS = {"JPEG", "MPO", "PNG", "GIF", "WEBP"}  # MPO = iPhone/camera JPEG with extra data
+
+
+def check_photo_kind(photo):
+    """Refuse anything that isn't a normal photo. Saved photos already on the site are left alone."""
+    kind = getattr(getattr(photo, "image", None), "format", None)
+    if hasattr(photo, "image") and kind not in SAFE_PHOTO_FORMATS:
+        raise forms.ValidationError("Please use a JPG, PNG, GIF or WebP photo.")
+    return photo
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -35,6 +45,7 @@ class MultipleImageField(forms.ImageField):
         if len(cleaned) > 4:
             raise forms.ValidationError("You can upload no more than 4 photos per listing.")
         for image in cleaned:
+            check_photo_kind(image)
             if image.size > MAX_PHOTO_MB * 1024 * 1024:
                 raise forms.ValidationError(f"Each photo must be {MAX_PHOTO_MB} MB or smaller.")
         return cleaned
@@ -306,6 +317,14 @@ class LostFoundForm(BootstrapMixin, forms.ModelForm):
             return ""
         return normalize_phone(value)
 
+    def clean_image_1(self):
+        photo = self.cleaned_data.get("image_1")
+        return check_photo_kind(photo) if photo else photo
+
+    def clean_image_2(self):
+        photo = self.cleaned_data.get("image_2")
+        return check_photo_kind(photo) if photo else photo
+
     def clean(self):
         cleaned_data = super().clean()
         method = cleaned_data.get("contact_method")
@@ -423,6 +442,8 @@ class ChatMessageForm(BootstrapMixin, forms.ModelForm):
 
     def clean_image(self):
         image = self.cleaned_data.get("image")
+        if image:
+            check_photo_kind(image)
         if image and image.size > MAX_PHOTO_MB * 1024 * 1024:
             raise forms.ValidationError(f"Photos must be {MAX_PHOTO_MB} MB or smaller.")
         return image
