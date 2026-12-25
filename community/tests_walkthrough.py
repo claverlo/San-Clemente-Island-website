@@ -324,3 +324,39 @@ class BrowserProtectionTests(TestCase):
         self.assertEqual(self.client.get(reverse("listing_edit", args=[listing.pk])).status_code, 404)
         self.client.post(reverse("listing_delete", args=[listing.pk]))
         self.assertTrue(Listing.objects.filter(pk=listing.pk).exists())
+
+
+class BrowserProtectionCheckupTests(TestCase):
+    """The nightly checkup notices when browser protections go missing or Bootstrap gets old."""
+
+    def fake_site(self, headers, html, latest):
+        import json as _json
+
+        class Reply(io.BytesIO):
+            def __init__(self, body, headers=None):
+                super().__init__(body); self.headers = headers or {}
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def opener(request, timeout=0):
+            url = request if isinstance(request, str) else request.full_url
+            if "data.jsdelivr.com" in url:
+                return Reply(_json.dumps({"tags": {"latest": latest[url.rsplit("/", 1)[1]]}}).encode())
+            return Reply(html.encode(), headers)
+        return patch("urllib.request.urlopen", opener)
+
+    def test_good_site_passes_and_bad_site_is_reported(self):
+        from community.management.commands.site_checkup import check_browser_protections, NEEDED_HEADERS
+        from community.security_headers import CONTENT_SECURITY_POLICY
+        good_headers = {name: "x" for name in NEEDED_HEADERS} | {"Content-Security-Policy": CONTENT_SECURITY_POLICY}
+        good_html = ('<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" '
+                     'integrity="sha384-abc" crossorigin="anonymous"></script>')
+        with self.fake_site(good_headers, good_html, {"bootstrap": "5.3.9"}):
+            self.assertEqual(check_browser_protections("https://example.test"), [])
+        bad_html = '<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>'
+        with self.fake_site({}, bad_html, {"bootstrap": "5.3.9"}):
+            problems = "\n".join(check_browser_protections("https://example.test"))
+        self.assertIn("Content-Security-Policy is missing", problems)
+        self.assertIn("Permissions-Policy is missing", problems)
+        self.assertIn("without an integrity fingerprint", problems)
+        self.assertIn("5.3.9 is out", problems)

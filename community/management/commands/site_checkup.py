@@ -5,8 +5,9 @@
 
 Hourly: the main pages load, the database answers, no new server crashes in the error log,
 nobody is hammering the login page, and no new admin accounts have appeared.
-Nightly adds: security settings, https and its certificate, and known security holes in the
-software the site uses (pip-audit). On Mondays the owner also gets an "all good" weekly report.
+Nightly adds: security settings, https and its certificate, browser protections (CSP and other
+safety headers, integrity fingerprints and versions of outside files like Bootstrap), and known
+security holes in the software the site uses (pip-audit). On Mondays the owner also gets an "all good" weekly report.
 
 Problems ring the bell for every admin and email REPORT_ADMIN_EMAIL (each problem once a day).
 Every run is saved and can be read in the admin under "Site checkups".
@@ -153,6 +154,52 @@ def check_https(base):
     return problems, days
 
 
+# Protections every browser should get from the site. A scanner like Mozilla Observatory looks for these.
+NEEDED_HEADERS = {
+    "Content-Security-Policy": "blocks scripts someone sneaks into a page",
+    "Permissions-Policy": "turns off phone features the site doesn't use",
+    "Strict-Transport-Security": "makes browsers always use https",
+    "X-Frame-Options": "stops other sites from framing this one",
+    "X-Content-Type-Options": "stops browsers guessing file types",
+    "Referrer-Policy": "keeps page addresses private when leaving the site",
+}
+CDN_FILE = re.compile(r"<(?:script|link)\b[^>]*https://cdn\.jsdelivr\.net/npm/([a-z-]+)@([\d.]+)[^>]*>")
+
+
+def check_browser_protections(base):
+    """The safety headers are sent, outside files have an integrity fingerprint, and they're up to date."""
+    problems = []
+    try:
+        request = urllib.request.Request(base + "/", headers={"User-Agent": "SCI-List-checkup"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            headers = response.headers
+            html = response.read().decode("utf-8", "replace")
+    except Exception as exc:
+        return [f"Could not check the browser protections ({exc})."]
+    for name, why in NEEDED_HEADERS.items():
+        if not headers.get(name):
+            problems.append(f"Browser protection {name} is missing (it {why}).")
+    csp = headers.get("Content-Security-Policy", "")
+    script_rule = next((part for part in csp.split(";") if part.strip().startswith("script-src")), "")
+    if "'unsafe-inline'" in script_rule or "'unsafe-eval'" in script_rule:
+        problems.append("The Content-Security-Policy lets scripts written into pages run.")
+    seen = {}
+    for match in CDN_FILE.finditer(html):
+        package, version = match.group(1), match.group(2)
+        seen[package] = version
+        if 'integrity="sha' not in match.group(0):
+            problems.append(f"{package} {version} is loaded from outside without an integrity fingerprint.")
+    for package, version in seen.items():
+        try:
+            with urllib.request.urlopen(f"https://data.jsdelivr.com/v1/package/npm/{package}", timeout=20) as response:
+                latest = json.load(response)["tags"]["latest"]
+        except Exception:
+            continue
+        if tuple(int(n) for n in latest.split(".")) > tuple(int(n) for n in version.split(".")):
+            problems.append(f"{package} {version} is out of date: {latest} is out. Update it in templates/base.html.")
+    return problems
+
+
 # Security holes we looked at and that can't reach this site. They stay quiet only while there is
 # no fix; as soon as a fixed version comes out, the check alerts again so it gets installed.
 REVIEWED_HOLES = {
@@ -220,6 +267,7 @@ class Command(BaseCommand):
             problems += https_problems
             if days is not None:
                 details.append(f"https certificate good for {days} more days")
+            problems += check_browser_protections(base)
             holes, note = check_vulnerabilities()
             problems += holes
             details.append(note)

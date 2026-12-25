@@ -1499,6 +1499,7 @@ class SiteCheckupTests(TestCase):
         out = StringIO()
         with patch(f"{self.CMD}.check_pages", return_value=pages or []), \
              patch(f"{self.CMD}.check_https", return_value=([], 80)), \
+             patch(f"{self.CMD}.check_browser_protections", return_value=[]), \
              patch(f"{self.CMD}.check_vulnerabilities", return_value=([], "no known security holes")), \
              patch(f"{self.CMD}.check_security_settings", return_value=[]):
             call_command("site_checkup", *args, stdout=out)
