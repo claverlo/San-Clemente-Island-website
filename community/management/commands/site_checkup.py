@@ -166,29 +166,47 @@ NEEDED_HEADERS = {
 CDN_FILE = re.compile(r"<(?:script|link)\b[^>]*https://cdn\.jsdelivr\.net/npm/([a-z-]+)@([\d.]+)[^>]*>")
 
 
+# Pages an outside scanner looks at, and the forms on them that must carry the anti-forgery (CSRF) code.
+SCAN_PAGES = {"/": False, "/marketplace/": False, "/lost-found/": False, "/login/": True,
+              "/register/": True, "/password-reset/": True, "/contact/": True}
+
+
+def fetch(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "SCI-List-checkup"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.headers, response.read().decode("utf-8", "replace")
+
+
 def check_browser_protections(base):
-    """The safety headers are sent, outside files have an integrity fingerprint, and they're up to date."""
-    problems = []
-    try:
-        request = urllib.request.Request(base + "/", headers={"User-Agent": "SCI-List-checkup"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            headers = response.headers
-            html = response.read().decode("utf-8", "replace")
-    except Exception as exc:
-        return [f"Could not check the browser protections ({exc})."]
-    for name, why in NEEDED_HEADERS.items():
-        if not headers.get(name):
-            problems.append(f"Browser protection {name} is missing (it {why}).")
-    csp = headers.get("Content-Security-Policy", "")
-    script_rule = next((part for part in csp.split(";") if part.strip().startswith("script-src")), "")
-    if "'unsafe-inline'" in script_rule or "'unsafe-eval'" in script_rule:
-        problems.append("The Content-Security-Policy lets scripts written into pages run.")
-    seen = {}
-    for match in CDN_FILE.finditer(html):
-        package, version = match.group(1), match.group(2)
-        seen[package] = version
-        if 'integrity="sha' not in match.group(0):
-            problems.append(f"{package} {version} is loaded from outside without an integrity fingerprint.")
+    """What an outside scanner (Mozilla Observatory, ChatGPT...) checks with only the web address:
+    safety headers on every main page, anti-forgery codes on forms, the login page not cached,
+    outside files fingerprinted and up to date."""
+    problems, seen, missing = [], {}, {}
+    for path, has_form in SCAN_PAGES.items():
+        try:
+            headers, html = fetch(base + path)
+        except Exception as exc:
+            problems.append(f"Could not check the browser protections on {path} ({exc}).")
+            continue
+        for name, why in NEEDED_HEADERS.items():
+            if not headers.get(name):
+                missing.setdefault(name, []).append(path)
+        csp = headers.get("Content-Security-Policy", "")
+        script_rule = next((part for part in csp.split(";") if part.strip().startswith("script-src")), "")
+        if "'unsafe-inline'" in script_rule or "'unsafe-eval'" in script_rule:
+            problems.append(f"The Content-Security-Policy on {path} lets scripts written into pages run.")
+        if has_form and "csrfmiddlewaretoken" not in html:
+            problems.append(f"The form on {path} has no anti-forgery (CSRF) code.")
+        if path == "/login/" and "no-store" not in (headers.get("Cache-Control") or ""):
+            problems.append("The login page can be saved in the browser cache.")
+        for match in CDN_FILE.finditer(html):
+            package, version = match.group(1), match.group(2)
+            seen[package] = version
+            if 'integrity="sha' not in match.group(0):
+                problems.append(f"{package} {version} is loaded from outside without an integrity fingerprint.")
+    for name, paths in missing.items():
+        where = "every main page" if len(paths) == len(SCAN_PAGES) else ", ".join(paths)
+        problems.insert(0, f"Browser protection {name} is missing on {where} (it {NEEDED_HEADERS[name]}).")
     for package, version in seen.items():
         try:
             with urllib.request.urlopen(f"https://data.jsdelivr.com/v1/package/npm/{package}", timeout=20) as response:
@@ -197,7 +215,7 @@ def check_browser_protections(base):
             continue
         if tuple(int(n) for n in latest.split(".")) > tuple(int(n) for n in version.split(".")):
             problems.append(f"{package} {version} is out of date: {latest} is out. Update it in templates/base.html.")
-    return problems
+    return list(dict.fromkeys(problems))
 
 
 # Security holes we looked at and that can't reach this site. They stay quiet only while there is

@@ -348,9 +348,11 @@ class BrowserProtectionCheckupTests(TestCase):
     def test_good_site_passes_and_bad_site_is_reported(self):
         from community.management.commands.site_checkup import check_browser_protections, NEEDED_HEADERS
         from community.security_headers import CONTENT_SECURITY_POLICY
-        good_headers = {name: "x" for name in NEEDED_HEADERS} | {"Content-Security-Policy": CONTENT_SECURITY_POLICY}
+        good_headers = {name: "x" for name in NEEDED_HEADERS} | {"Content-Security-Policy": CONTENT_SECURITY_POLICY,
+                                                                  "Cache-Control": "no-cache, no-store, private"}
         good_html = ('<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" '
-                     'integrity="sha384-abc" crossorigin="anonymous"></script>')
+                     'integrity="sha384-abc" crossorigin="anonymous"></script>'
+                     '<input type="hidden" name="csrfmiddlewaretoken" value="x">')
         with self.fake_site(good_headers, good_html, {"bootstrap": "5.3.9"}):
             self.assertEqual(check_browser_protections("https://example.test"), [])
         bad_html = '<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>'
@@ -360,3 +362,5 @@ class BrowserProtectionCheckupTests(TestCase):
         self.assertIn("Permissions-Policy is missing", problems)
         self.assertIn("without an integrity fingerprint", problems)
         self.assertIn("5.3.9 is out", problems)
+        self.assertIn("The form on /login/ has no anti-forgery (CSRF) code.", problems)
+        self.assertIn("The login page can be saved in the browser cache.", problems)
