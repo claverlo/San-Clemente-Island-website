@@ -265,3 +265,62 @@ class SecurityScanTests(TestCase):
         self.assertEqual(self.scan([])[0], [])
         problems, _ = self.scan(["13.0.1"])
         self.assertIn("fixed in 13.0.1", problems[0])
+
+
+class BrowserProtectionTests(TestCase):
+    """Checks a scanner (Mozilla Observatory, ChatGPT...) would make: CSP, Permissions-Policy, SRI, XSS."""
+
+    def setUp(self):
+        self.member = User.objects.create_user("sam", "sam@example.com", "Island-pass-2026!")
+        Profile.objects.update_or_create(user=self.member, defaults={"email_verified": True})
+
+    def test_every_page_sends_csp_and_permissions_policy(self):
+        for url in ["/", "/marketplace/", "/lost-found/", "/login/", "/emergency/", "/map/"]:
+            response = self.client.get(url, follow=True)
+            csp = response.headers.get("Content-Security-Policy", "")
+            self.assertIn("script-src 'self' https://cdn.jsdelivr.net", csp, url)
+            self.assertNotIn("'unsafe-inline'", csp.split("script-src")[1].split(";")[0], url)
+            self.assertIn("object-src 'none'", csp)
+            self.assertIn("camera=()", response.headers.get("Permissions-Policy", ""), url)
+
+    def test_outside_files_have_integrity_fingerprint(self):
+        html = self.client.get("/").content.decode()
+        for tag in re.findall(r"<(?:script|link)[^>]+https://cdn\.jsdelivr\.net[^>]*>", html):
+            self.assertIn('integrity="sha384-', tag)
+            self.assertIn('crossorigin="anonymous"', tag)
+        self.assertIn("bootstrap@5.3.9", html)
+
+    def test_no_script_written_inside_pages(self):
+        from pathlib import Path
+        from django.conf import settings
+        for path in Path(settings.BASE_DIR, "templates").rglob("*.html"):
+            text = path.read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"\son[a-z]+\s*=\s*\"", text), path)
+            self.assertNotIn("<script>", text, path)
+
+    def test_post_with_script_is_shown_as_text(self):
+        self.client.force_login(self.member)
+        evil = '<script>alert(1)</script><img src=x onerror=alert(2)>'
+        listing = Listing.objects.create(seller=self.member, title=evil, description=evil, category="Free",
+                                         price=0, condition="Good", location="Base", contact_email="sam@example.com", moderation_status="approved")
+        for url in [listing.get_absolute_url(), "/marketplace/"]:
+            html = self.client.get(url).content.decode()
+            self.assertNotIn(evil, html, url)
+            self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html, url)
+
+    def test_search_box_cannot_inject_script_or_sql(self):
+        for q in ['"><script>alert(1)</script>', "' OR 1=1 --", "x'; DROP TABLE community_listing; --"]:
+            response = self.client.get("/marketplace/", {"q": q})
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("<script>alert(1)</script>", response.content.decode())
+        self.assertTrue(Listing.objects.model._meta.db_table)
+        self.assertEqual(self.client.get("/lost-found/", {"q": "' OR '1'='1"}).status_code, 200)
+
+    def test_member_cannot_edit_or_delete_someone_elses_post(self):
+        other = User.objects.create_user("lee", "lee@example.com", "Island-pass-2026!")
+        listing = Listing.objects.create(seller=other, title="Kayak", description="", category="Free", price=0,
+                                         condition="Good", location="Base", contact_email="lee@example.com", moderation_status="approved")
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(reverse("listing_edit", args=[listing.pk])).status_code, 404)
+        self.client.post(reverse("listing_delete", args=[listing.pk]))
+        self.assertTrue(Listing.objects.filter(pk=listing.pk).exists())

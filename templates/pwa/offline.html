@@ -6,11 +6,11 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:ce
 img{width:120px;height:120px;border-radius:24px}
 h1{margin:8px 0 0;font-size:1.4rem}
 p{margin:0;color:#c9d6e4;max-width:320px}
-button{margin-top:8px;padding:10px 22px;border:0;border-radius:999px;background:#f4bd32;color:#071f3d;font:inherit;font-weight:700;cursor:pointer}
+button,.retry{display:inline-block;text-decoration:none;margin-top:8px;padding:10px 22px;border:0;border-radius:999px;background:#f4bd32;color:#071f3d;font:inherit;font-weight:700;cursor:pointer}
 </style></head>
 <body>
 <img src="{% static 'icons/icon-192.png' %}?v=3" alt="SCI Connect">
 <h1>No signal right now</h1>
 <p>SCI Connect needs an internet connection. Check your Wi-Fi or cell signal and try again.</p>
-<button onclick="location.reload()">Try again</button>
+<a class="retry" href="">Try again</a>
 </body></html>

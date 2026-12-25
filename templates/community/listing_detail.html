@@ -101,7 +101,7 @@
 			{% if listing.moderation_status == 'pending' %}
 			<div class="alert alert-warning mt-2" role="note">This post was reported by a community member and is awaiting admin review.</div>
 			{% elif user != listing.seller and not user.is_staff and not user.is_superuser %}
-			<form method="post" action="{% url 'report_listing' listing.pk %}" class="mt-2" onsubmit="return confirm('Report this post as inappropriate? It will be sent to admin for review.');">
+			<form method="post" action="{% url 'report_listing' listing.pk %}" class="mt-2" data-confirm="Report this post as inappropriate? It will be sent to admin for review.">
 				{% csrf_token %}
 				<button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-flag"></i> Report inappropriate</button>
 			</form>

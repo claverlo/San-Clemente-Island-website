@@ -24,7 +24,7 @@
 		</details>
 		{% endif %}
 		{% if message.user == user or user.is_staff or user.is_superuser %}
-		<form method="post" action="{% url 'chat_delete' message.pk %}" onsubmit="return confirm('Delete this message?')">{% csrf_token %}<button class="chat-link">Delete</button></form>
+		<form method="post" action="{% url 'chat_delete' message.pk %}" data-confirm="Delete this message?">{% csrf_token %}<button class="chat-link">Delete</button></form>
 		{% endif %}
 		{% if message.user != user %}
 		<details class="chat-report">

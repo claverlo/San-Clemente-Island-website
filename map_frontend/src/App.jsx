@@ -15,6 +15,21 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 import * as api from "./api.js";
 
+// A marker photo that fails to load swaps to a placeholder. Done here, not with onerror=,
+// so the site's Content Security Policy can block scripts written into the page.
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "error",
+    (event) => {
+      const img = event.target;
+      if (img && img.tagName === "IMG" && img.dataset.fallback && img.src !== img.dataset.fallback) {
+        img.src = img.dataset.fallback;
+      }
+    },
+    true,
+  );
+}
+
 function makeIcon(image, active, hasPending) {
   const safeImage =
     image && image !== "" ? image : "https://picsum.photos/200?random=99";
@@ -34,7 +49,7 @@ function makeIcon(image, active, hasPending) {
         <img
           src="${safeImage}"
           style="width:100%;height:100%;object-fit:cover;"
-          onerror="this.src='https://picsum.photos/200?random=100';"
+          data-fallback="https://picsum.photos/200?random=100"
         />
 
         ${
