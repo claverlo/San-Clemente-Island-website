@@ -1,5 +1,6 @@
 from community.alerts import admin_emails
 import time
+from mapapi.geofence import has_map_pass
 from django.contrib import messages
 from django.contrib.auth.models import User
 from datetime import timedelta
@@ -222,6 +223,7 @@ def home(request):
         "contacts": CONTACTS[:3],
         "promo": ReferralPromo.current(),
         "categories": Listing.CATEGORIES,
+        "map_allowed": has_map_pass(request),
     })
 
 # Visitors who aren't signed up can look at the marketplace and lost & found (not the chat),

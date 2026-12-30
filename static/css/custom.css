@@ -1964,3 +1964,10 @@ img.hero-slide.active[data-effect] {
 .nav-bell-item:not(.unread) .nav-bell-text {
     color:#4a5563
 }
+
+/* Island-only map gate */
+.map-gate-wrap{max-width:640px}
+.map-gate-card{background:#fff;border-top:4px solid var(--blue,#0b4f8a);border-radius:4px;box-shadow:0 3px 12px rgba(7,31,61,.08);padding:2rem 1.5rem;text-align:center}
+.map-gate-icon{font-size:2.5rem;color:var(--blue,#0b4f8a);display:block;margin-bottom:.5rem}
+.map-gate-status{min-height:1.5em;margin:1rem 0 .5rem;font-weight:600}
+.map-gate-home{padding:2.5rem 1.5rem}

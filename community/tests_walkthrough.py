@@ -1,5 +1,5 @@
 """Full walkthrough: acts like real people (visitor, member, second member, admin) clicking through the site."""
-import io, os, re, tempfile, time
+import io, json, os, re, tempfile, time
 from datetime import date
 from unittest.mock import patch
 
@@ -364,3 +364,54 @@ class BrowserProtectionCheckupTests(TestCase):
         self.assertIn("5.3.9 is out", problems)
         self.assertIn("The form on /login/ has no anti-forgery (CSRF) code.", problems)
         self.assertIn("The login page can be saved in the browser cache.", problems)
+
+
+class MapGeofenceTests(TestCase):
+    """The island map only opens on (or just off) San Clemente Island; the rest of the site stays open."""
+
+    def setUp(self):
+        from mapapi.models import Spot
+        Spot.objects.create(name="Beach", lat=32.9, lng=-118.5)
+
+    def check(self, lat, lng):
+        return self.client.post("/map/check-location/", data=json.dumps({"lat": lat, "lng": lng}), content_type="application/json")
+
+    def test_visitor_off_island_sees_island_only_page_and_no_map_data(self):
+        page = self.client.get("/map/")
+        self.assertContains(page, "only for people on San Clemente Island")
+        self.assertNotContains(page, "/map/assets/")
+        self.assertEqual(self.client.get("/map/api/spots/").status_code, 403)
+        self.assertContains(self.client.get("/"), "Check my location")
+        for url in ["/", "/marketplace/", "/lost-found/", "/emergency/"]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_far_away_location_is_refused(self):
+        for lat, lng in [(32.72, -117.16), (33.343, -118.327), (34.05, -118.24)]:  # San Diego, Catalina, LA
+            data = self.check(lat, lng).json()
+            self.assertFalse(data["ok"])
+            self.assertIn("miles from San Clemente Island", data["message"])
+        self.assertEqual(self.client.get("/map/api/spots/").status_code, 403)
+
+    def test_on_island_or_just_offshore_opens_the_map(self):
+        self.assertTrue(self.check(33.005, -118.553).json()["ok"])  # Wilson Cove
+        self.assertNotContains(self.client.get("/map/"), "only for people on San Clemente Island")
+        self.assertEqual(self.client.get("/map/api/spots/").status_code, 200)
+        self.assertNotContains(self.client.get("/"), "Check my location")
+        self.client.logout()
+        self.assertTrue(self.check(32.93, -118.43).json()["ok"])  # about 2 miles off the east coast
+
+    def test_bad_or_missing_location_is_refused(self):
+        self.assertEqual(self.client.post("/map/check-location/", data="nope", content_type="application/json").status_code, 400)
+        self.assertEqual(self.check(999, 0).status_code, 400)
+        self.assertEqual(self.client.get("/map/check-location/").status_code, 405)
+
+    def test_location_check_is_rate_limited(self):
+        for _ in range(20):
+            self.check(32.72, -117.16)
+        self.assertEqual(self.check(33.005, -118.553).status_code, 429)
+
+    def test_staff_can_always_open_the_map(self):
+        boss = User.objects.create_user("boss", "boss@example.com", "Admin-pass-2026!", is_staff=True)
+        self.client.force_login(boss)
+        self.assertEqual(self.client.get("/map/api/spots/").status_code, 200)
+        self.assertNotContains(self.client.get("/map/"), "only for people on San Clemente Island")

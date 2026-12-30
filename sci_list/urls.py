@@ -7,14 +7,16 @@ from django.views.static import serve
 from community.forms import StyledSetPasswordForm
 from community import views as community_views
 from mapapi.frontend import serve_map_frontend
+from mapapi.geofence import check_location
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("map/check-location/", check_location, name="map-check-location"),
     path("map/api/", include("mapapi.urls")),
     path("map/favicon.svg", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR, "path": "favicon.svg"}),
     path("map/icons.svg", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR, "path": "icons.svg"}),
     re_path(r"^map/assets/(?P<path>.*)$", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR / "assets"}),
-    re_path(r"^map/(?!api/|assets/|favicon\.svg|icons\.svg).*$", serve_map_frontend),
+    re_path(r"^map/(?!api/|assets/|check-location/|favicon\.svg|icons\.svg).*$", serve_map_frontend),
     path("login/", community_views.LoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password-reset/", community_views.password_reset_request, name="password_reset"),

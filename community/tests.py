@@ -1,3 +1,4 @@
+import time
 import re
 from django.core import mail
 import tempfile
@@ -1028,6 +1029,10 @@ class SecurityTests(TestCase):
         Profile.objects.create(user=self.member, email_verified=True)
         self.admin = User.objects.create_superuser("boss", email="boss@example.com", password="Admin-pass-2026!")
         self.spot = Spot.objects.create(name="Beach", lat=33.0, lng=-118.5)
+        from mapapi.geofence import SESSION_KEY
+        session = self.client.session
+        session[SESSION_KEY] = time.time() + 3600  # on the island
+        session.save()
 
     def upload(self, file):
         return self.client.post(f"/map/api/spots/{self.spot.id}/photos/", {"image": file})

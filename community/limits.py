@@ -20,6 +20,7 @@ LIMITS = {
     "ai-search": (20, timedelta(hours=1)),
     "map-photo": (20, timedelta(hours=1)),
     "reset-request": (10, timedelta(hours=1)),
+    "map-location": (20, timedelta(hours=1)),
 }
 
 
