@@ -2,15 +2,18 @@
 
 The visitor taps "Check my location", their browser shares where they are, and if they're close enough
 they get a map pass in their session for PASS_HOURS. Their location is checked once and never saved.
-Staff accounts can always open the map. Everything else on the site stays open to everyone.
+A signed-in member who passes once is allowed on all their devices for MEMBER_PASS_DAYS (handy for
+laptops, which can't find their location on Starlink). Staff accounts can always open the map. Everything else on the site stays open to everyone.
 """
 import json
 import math
 import time
+from datetime import timedelta
 
 from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from community.limits import allow, client_ip
@@ -24,6 +27,7 @@ ISLAND_SPINE = [
 # The island is up to about 4 miles wide, so 4 miles from its spine is roughly 2 miles off the coast.
 DEFAULT_ALLOWED_MILES = 4.0
 PASS_HOURS = 12
+MEMBER_PASS_DAYS = 30  # a signed-in member who checks once on their phone can open the map on any device
 SESSION_KEY = "map_island_pass_until"
 
 # Paths under /map/ that stay open: the map's own files, the staff sign-in, and the location check itself.
@@ -54,8 +58,12 @@ def is_near_island(lat, lng):
 
 def has_map_pass(request):
     user = getattr(request, "user", None)
-    if user is not None and user.is_authenticated and user.is_staff:
-        return True
+    if user is not None and user.is_authenticated:
+        if user.is_staff:
+            return True
+        until = getattr(getattr(user, "profile", None), "map_pass_until", None)
+        if until and until > timezone.now():
+            return True
     return time.time() < float(request.session.get(SESSION_KEY, 0) or 0)
 
 
@@ -87,6 +95,10 @@ def check_location(request):
         return JsonResponse({"ok": False, "message": "We couldn't read your location. Please try again."}, status=400)
     if is_near_island(lat, lng):
         request.session[SESSION_KEY] = time.time() + PASS_HOURS * 3600
+        profile = getattr(request.user, "profile", None) if request.user.is_authenticated else None
+        if profile is not None:
+            profile.map_pass_until = timezone.now() + timedelta(days=MEMBER_PASS_DAYS)
+            profile.save(update_fields=["map_pass_until"])
         return JsonResponse({"ok": True})
     miles = miles_from_island(lat, lng)
     return JsonResponse({"ok": False, "message": f"You look to be about {max(1, round(miles))} miles from San Clemente Island. "

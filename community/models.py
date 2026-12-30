@@ -62,6 +62,7 @@ class Profile(models.Model):
     alerts_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     failed_logins = models.PositiveSmallIntegerField(default=0)
     login_locked = models.BooleanField(default=False, help_text="Locked after too many wrong passwords. Resetting the password unlocks it.")
+    map_pass_until = models.DateTimeField(null=True, blank=True, help_text="Passed the island location check; the map opens on any of their devices until then.")
 
     @property
     def alert_keyword_list(self):

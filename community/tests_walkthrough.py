@@ -415,3 +415,15 @@ class MapGeofenceTests(TestCase):
         self.client.force_login(boss)
         self.assertEqual(self.client.get("/map/api/spots/").status_code, 200)
         self.assertNotContains(self.client.get("/map/"), "only for people on San Clemente Island")
+
+    def test_member_checks_on_phone_then_map_opens_on_laptop(self):
+        member = User.objects.create_user("kim", "kim@example.com", "Island-pass-2026!")
+        Profile.objects.update_or_create(user=member, defaults={"email_verified": True})
+        self.client.force_login(member)  # the phone
+        self.assertTrue(self.check(33.005, -118.553).json()["ok"])
+        laptop = self.client_class()
+        laptop.force_login(member)  # same account on a laptop that can't find its location (Starlink)
+        self.assertEqual(laptop.get("/map/api/spots/").status_code, 200)
+        self.assertNotContains(laptop.get("/map/"), "only for people on San Clemente Island")
+        laptop.logout()
+        self.assertEqual(laptop.get("/map/api/spots/").status_code, 403)  # signed out: back to the location check
