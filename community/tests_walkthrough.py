@@ -275,7 +275,7 @@ class BrowserProtectionTests(TestCase):
         Profile.objects.update_or_create(user=self.member, defaults={"email_verified": True})
 
     def test_every_page_sends_csp_and_permissions_policy(self):
-        for url in ["/", "/marketplace/", "/lost-found/", "/login/", "/emergency/", "/map/"]:
+        for url in ["/", "/marketplace/", "/lost-found/", "/login/", "/emergency/"]:
             response = self.client.get(url, follow=True)
             csp = response.headers.get("Content-Security-Policy", "")
             self.assertIn("script-src 'self' https://cdn.jsdelivr.net", csp, url)
@@ -364,3 +364,14 @@ class BrowserProtectionCheckupTests(TestCase):
         self.assertIn("5.3.9 is out", problems)
         self.assertIn("The form on /login/ has no anti-forgery (CSRF) code.", problems)
         self.assertIn("The login page can be saved in the browser cache.", problems)
+
+
+class MapSwitchedOffTests(TestCase):
+    """The owner took the island map off the website: no page, no data, no link to it."""
+
+    def test_map_is_gone_from_the_website(self):
+        from mapapi.models import Spot
+        Spot.objects.create(name="Beach", lat=32.9, lng=-118.5)
+        for url in ["/map/", "/map/api/spots/", "/map/api/spots/1/", "/map/assets/x.js"]:
+            self.assertEqual(self.client.get(url).status_code, 404, url)
+        self.assertNotIn("/map/", self.client.get("/").content.decode())

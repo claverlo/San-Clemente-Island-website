@@ -54,6 +54,7 @@ ERROR_LOG_PATH = os.environ.get("ERROR_LOG_PATH", "/var/log/www.sciconnect.net.e
 # Island map (mapapi app + React frontend under map_frontend/), mounted at /map/
 # Admin access uses the site's real Django staff accounts (/admin/login/), not a shared password.
 MAP_FRONTEND_DIST_DIR = BASE_DIR / "map_frontend" / "dist"
+MAP_ENABLED = False  # switched off: the map is not on the website
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],

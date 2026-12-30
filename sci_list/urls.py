@@ -10,11 +10,6 @@ from mapapi.frontend import serve_map_frontend
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("map/api/", include("mapapi.urls")),
-    path("map/favicon.svg", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR, "path": "favicon.svg"}),
-    path("map/icons.svg", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR, "path": "icons.svg"}),
-    re_path(r"^map/assets/(?P<path>.*)$", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR / "assets"}),
-    re_path(r"^map/(?!api/|assets/|favicon\.svg|icons\.svg).*$", serve_map_frontend),
     path("login/", community_views.LoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password-reset/", community_views.password_reset_request, name="password_reset"),
@@ -32,3 +27,14 @@ urlpatterns = [
     ), name="password_reset_complete"),
     path("", include("community.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# The island map is switched off (owner's decision, Dec 2026). Its spots and photos stay in the database;
+# set MAP_ENABLED = True in settings to bring it back.
+if settings.MAP_ENABLED:
+    urlpatterns = [
+        path("map/api/", include("mapapi.urls")),
+        path("map/favicon.svg", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR, "path": "favicon.svg"}),
+        path("map/icons.svg", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR, "path": "icons.svg"}),
+        re_path(r"^map/assets/(?P<path>.*)$", serve, {"document_root": settings.MAP_FRONTEND_DIST_DIR / "assets"}),
+        re_path(r"^map/(?!api/|assets/|favicon\.svg|icons\.svg).*$", serve_map_frontend),
+    ] + urlpatterns

@@ -1030,7 +1030,9 @@ class SecurityTests(TestCase):
         self.spot = Spot.objects.create(name="Beach", lat=33.0, lng=-118.5)
 
     def upload(self, file):
-        return self.client.post(f"/map/api/spots/{self.spot.id}/photos/", {"image": file})
+        # The map is switched off on the website (MAP_ENABLED = False); its upload code is still checked here.
+        with override_settings(ROOT_URLCONF="mapapi.test_urls"):
+            return self.client.post(f"/map/api/spots/{self.spot.id}/photos/", {"image": file})
 
     def test_map_rejects_web_pages_disguised_as_photos(self):
         from mapapi.models import Photo
@@ -1051,17 +1053,16 @@ class SecurityTests(TestCase):
     def test_admin_password_guessing_is_stopped_on_every_login_page(self):
         for _ in range(5):
             self.client.post("/admin/login/", {"username": "boss", "password": "wrong-guess"})
-        # Even the right password is refused for now, on the admin page, the map and the main login.
+        # Even the right password is refused for now, on the admin page and the main login.
         response = self.client.post("/admin/login/?next=/admin/", {"username": "boss", "password": "Admin-pass-2026!"})
         self.assertNotIn("_auth_user_id", self.client.session)
-        self.assertEqual(self.client.post("/map/api/admin/login/", {"username": "boss", "password": "Admin-pass-2026!"}).status_code, 403)
         response = self.client.post(reverse("login"), {"username": "boss", "password": "Admin-pass-2026!"})
         self.assertContains(response, "wait 15 minutes")
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_one_connection_cannot_spray_many_accounts(self):
         for i in range(20):
-            self.client.post("/map/api/admin/login/", {"username": f"someone{i}@example.com", "password": "guess"})
+            self.client.post(reverse("login"), {"username": f"someone{i}@example.com", "password": "guess"})
         response = self.client.post(reverse("login"), {"username": "member@example.com", "password": "Island-pass-2026"})
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertContains(response, "wait 15 minutes")
